@@ -22,7 +22,7 @@ def register():
         elif len(password) < 8:
             flash('Password must be at least 8 characters.', 'error')
         elif User.query.filter_by(email=email).first():
-            flash('An account with that email already exists.', 'error')
+            flash('An account with that email already exists. Try signing in instead.', 'error')
         else:
             user = User(email=email, name=name, role='sales_rep')
             user.set_password(password)

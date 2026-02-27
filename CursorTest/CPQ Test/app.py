@@ -112,7 +112,7 @@ def init_db(app):
         db.create_all()
 
         # Default admin user — credentials come from .env
-        admin_email    = os.environ.get('ADMIN_EMAIL',    'admin@cpq.local')
+        admin_email    = os.environ.get('ADMIN_EMAIL',    'admin@cpq.local').strip().lower()
         admin_password = os.environ.get('ADMIN_PASSWORD', 'admin123')
         admin_name     = os.environ.get('ADMIN_NAME',     'Admin User')
         if not User.query.filter_by(email=admin_email).first():
