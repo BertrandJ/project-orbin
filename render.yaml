@@ -2,6 +2,7 @@ services:
   - type: web
     name: cpq-app
     runtime: python
+    rootDir: CursorTest/CPQ Test
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn wsgi:app
     plan: free
@@ -15,7 +16,7 @@ services:
       - key: ADMIN_EMAIL
         value: admin@cpq.local
       - key: ADMIN_PASSWORD
-        sync: false        # You will set this in the Render dashboard
+        sync: false
       - key: ADMIN_NAME
         value: Admin User
       - key: PYTHON_VERSION
