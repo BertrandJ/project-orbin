@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% block title %}Quotes{% endblock %}
+{% block page_title %}Quotes{% endblock %}
+{% block page_subtitle %}<p class="text-sm text-slate-500">{{ quotes.total }} quote(s)</p>{% endblock %}
+{% block header_actions %}
+  <a href="{{ url_for('quotes.quote_new') }}" class="btn-primary">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+    New Quote
+  </a>
+{% endblock %}
+
+{% block content %}
+<!-- Filters -->
+<div class="card p-4 mb-4 flex gap-3 flex-wrap">
+  <form method="GET" class="flex gap-3 flex-wrap flex-1">
+    <input type="text" name="q" value="{{ search }}" placeholder="Search quote # or customer…" class="form-input flex-1 min-w-48"/>
+    <select name="status" class="form-select w-40">
+      <option value="">All statuses</option>
+      {% for s in statuses %}
+      <option value="{{ s }}" {% if status_filter == s %}selected{% endif %}>{{ s.replace('_',' ').title() }}</option>
+      {% endfor %}
+    </select>
+    {% if current_user.role != 'sales_rep' %}
+    <select name="rep_id" class="form-select w-44">
+      <option value="">All reps</option>
+      {% for rep in reps %}
+      <option value="{{ rep.id }}" {% if rep_id|string == rep.id|string %}selected{% endif %}>{{ rep.name }}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
+    <button class="btn-primary">Filter</button>
+    {% if search or status_filter or rep_id %}<a href="{{ url_for('sales.quotes') }}" class="btn-secondary">Clear</a>{% endif %}
+  </form>
+</div>
+
+{% if quotes.items %}
+<div class="card overflow-hidden">
+  <table class="w-full">
+    <thead class="bg-slate-50 border-b border-slate-200">
+      <tr>
+        <th class="table-header">Quote</th>
+        <th class="table-header">Customer</th>
+        <th class="table-header">Rep</th>
+        <th class="table-header">Status</th>
+        <th class="table-header text-right">Total</th>
+        <th class="table-header text-right">MRR</th>
+        <th class="table-header text-right">ARR</th>
+        <th class="table-header">Valid Until</th>
+        <th class="table-header">Updated</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for q in quotes.items %}
+      <tr class="hover:bg-slate-50">
+        <td class="table-cell">
+          <a href="{{ url_for('quotes.quote_detail', qid=q.id) }}" class="font-semibold text-blue-600 hover:underline">{{ q.quote_number }}</a>
+        </td>
+        <td class="table-cell">
+          {% if q.customer %}
+          <a href="{{ url_for('sales.customer_detail', cid=q.customer_id) }}" class="text-slate-700 hover:text-blue-600">{{ q.customer.display_name }}</a>
+          {% else %}<span class="text-slate-300">—</span>{% endif %}
+        </td>
+        <td class="table-cell text-slate-500">{{ q.rep.name if q.rep else '—' }}</td>
+        <td class="table-cell"><span class="badge bg-{{ q.status_color }}-100 text-{{ q.status_color }}-700">{{ q.status_label }}</span></td>
+        <td class="table-cell text-right font-semibold">${{ '{:,.2f}'.format(q.total) }}</td>
+        <td class="table-cell text-right text-slate-500">{% if q.mrr %}<span class="text-blue-600 font-medium">${{ '{:,.0f}'.format(q.mrr) }}</span>{% else %}—{% endif %}</td>
+        <td class="table-cell text-right text-slate-500">{% if q.arr %}<span class="text-indigo-600 font-medium">${{ '{:,.0f}'.format(q.arr) }}</span>{% else %}—{% endif %}</td>
+        <td class="table-cell text-xs text-slate-400">
+          {{ q.valid_until.strftime('%b %d, %Y') if q.valid_until else '—' }}
+        </td>
+        <td class="table-cell text-xs text-slate-400">{{ q.updated_at.strftime('%b %d') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if quotes.pages > 1 %}
+  <div class="px-5 py-3 border-t border-slate-100 flex items-center justify-between">
+    <span class="text-sm text-slate-500">Page {{ quotes.page }} of {{ quotes.pages }}</span>
+    <div class="flex gap-2">
+      {% if quotes.has_prev %}<a href="?page={{ quotes.prev_num }}&status={{ status_filter }}&q={{ search }}&rep_id={{ rep_id }}" class="btn-secondary text-xs">← Prev</a>{% endif %}
+      {% if quotes.has_next %}<a href="?page={{ quotes.next_num }}&status={{ status_filter }}&q={{ search }}&rep_id={{ rep_id }}" class="btn-secondary text-xs">Next →</a>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% else %}
+<div class="card p-12 text-center">
+  <svg class="w-12 h-12 text-slate-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+  <p class="text-slate-500 font-medium">No quotes found</p>
+  <p class="text-slate-400 text-sm mt-1 mb-4">Create your first quote to get started</p>
+  <a href="{{ url_for('quotes.quote_new') }}" class="btn-primary mx-auto">New Quote</a>
+</div>
+{% endif %}
+{% endblock %}
+

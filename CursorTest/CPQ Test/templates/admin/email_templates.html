@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}Email Templates{% endblock %}
+{% block page_title %}Email Templates{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <!-- Template list -->
+  <div class="card overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-100">
+      <h3 class="font-semibold text-slate-900">Templates</h3>
+    </div>
+    {% if templates %}
+    <ul class="divide-y divide-slate-100">
+      {% for t in templates %}
+      <a href="?edit={{ t.id }}" class="block px-5 py-3 hover:bg-slate-50 transition-colors {% if request.args.get('edit')|int == t.id %}bg-blue-50{% endif %}">
+        <p class="font-medium text-slate-900 text-sm">{{ t.name }}</p>
+        <p class="text-xs text-slate-400 truncate">{{ t.subject }}</p>
+      </a>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="px-5 py-6 text-center text-slate-400 text-sm">No templates</p>
+    {% endif %}
+  </div>
+
+  <!-- Edit / Create form -->
+  <div class="lg:col-span-2 card p-6">
+    {% set edit_id = request.args.get('edit', type=int) %}
+    {% set edit_tmpl = templates | selectattr('id', 'eq', edit_id) | first if edit_id else None %}
+
+    <h3 class="font-semibold text-slate-900 mb-4">{{ 'Edit Template' if edit_tmpl else 'New Template' }}</h3>
+    <form method="POST" class="space-y-4">
+      {% if edit_tmpl %}<input type="hidden" name="id" value="{{ edit_tmpl.id }}"/>{% endif %}
+
+      {% if not edit_tmpl %}
+      <div><label class="form-label">Template Name</label>
+      <input type="text" name="name" required class="form-input" placeholder="Quote Delivery"/></div>
+      {% else %}
+      <p class="text-sm text-slate-500">Template: <strong>{{ edit_tmpl.name }}</strong></p>
+      {% endif %}
+
+      <div><label class="form-label">Subject</label>
+      <input type="text" name="subject" class="form-input"
+             value="{{ edit_tmpl.subject if edit_tmpl else '' }}"
+             placeholder="Your Quote from {company_name}"/></div>
+
+      <div><label class="form-label">Body (HTML supported)</label>
+      <textarea name="body" rows="10" class="form-input font-mono text-xs">{{ edit_tmpl.body if edit_tmpl else '' }}</textarea>
+      <p class="text-xs text-slate-400 mt-1">Variables: {company_name}, {customer_name}, {quote_number}, {quote_link}, {valid_until}, {rep_name}</p>
+      </div>
+      <button class="btn-primary">{{ 'Update Template' if edit_tmpl else 'Create Template' }}</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

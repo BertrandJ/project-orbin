@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{% block title %}CPQ{% endblock %} — {{ company_name }}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    /* ── Theme Variables (injected from AppSettings) ─────────────────────── */
+    :root {
+      --sidebar-bg: {{ theme_sidebar_bg|default('#0f172a') }};
+      --primary:    {{ theme_primary|default('#3b82f6') }};
+      --accent:     {{ theme_accent|default('#6366f1') }};
+    }
+
+    html, body { background-color: #f8fafc; }
+
+    /* ── Sidebar ─────────────────────────────────────────────────────────── */
+    .sidebar-wrap { background-color: var(--sidebar-bg); }
+
+    .sidebar-link {
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+      padding: 0.45rem 0.75rem;
+      border-radius: 0.5rem;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: #94a3b8;        /* slate-400 — clearly readable on dark bg */
+      text-decoration: none;
+      transition: background-color 0.15s, color 0.15s;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .sidebar-link svg { flex-shrink: 0; }
+    .sidebar-link:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+      color: #f1f5f9;
+    }
+    .sidebar-link.active {
+      background-color: rgba(255, 255, 255, 0.15);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    /* Section header button */
+    .section-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 0.35rem 0.75rem;
+      margin-top: 0.75rem;
+      margin-bottom: 0.15rem;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #475569;        /* slate-600 — visible section labels */
+      background: none;
+      border: none;
+      cursor: pointer;
+      transition: color 0.15s;
+    }
+    .section-hdr:hover { color: #94a3b8; }
+    .section-hdr .chv {
+      width: 0.875rem;
+      height: 0.875rem;
+      flex-shrink: 0;
+      transition: transform 0.2s ease;
+    }
+    .section-hdr.open .chv { transform: rotate(180deg); }
+
+    /* Collapsible children */
+    .section-body {
+      overflow: hidden;
+      max-height: 600px;           /* large enough for all items */
+      transition: max-height 0.25s ease;
+    }
+    .section-body.closed { max-height: 0; }
+
+    /* ── Global utility classes (plain CSS — works with Tailwind CDN) ────── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.125rem 0.5rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .btn-primary {
+      background-color: var(--primary);
+      color: #fff;
+      font-weight: 500;
+      padding: 0.5rem 1rem;
+      border-radius: 0.5rem;
+      font-size: 0.875rem;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: filter 0.15s;
+    }
+    .btn-primary:hover { filter: brightness(0.9); }
+    .btn-secondary {
+      background-color: #fff;
+      color: #374151;
+      font-weight: 500;
+      padding: 0.5rem 1rem;
+      border-radius: 0.5rem;
+      font-size: 0.875rem;
+      border: 1px solid #e2e8f0;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: background-color 0.15s;
+    }
+    .btn-secondary:hover { background-color: #f8fafc; }
+    .btn-danger {
+      background-color: #dc2626;
+      color: #fff;
+      font-weight: 500;
+      padding: 0.5rem 1rem;
+      border-radius: 0.5rem;
+      font-size: 0.875rem;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: filter 0.15s;
+    }
+    .btn-danger:hover { filter: brightness(0.9); }
+    .card {
+      background-color: #fff;
+      border-radius: 0.75rem;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    }
+    .form-label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: #374151;
+      margin-bottom: 0.25rem;
+    }
+    .form-input {
+      width: 100%;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.5rem;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.875rem;
+      outline: none;
+      background: #fff;
+      color: #0f172a;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      box-sizing: border-box;
+    }
+    .form-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent);
+    }
+    .form-select {
+      width: 100%;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.5rem;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.875rem;
+      outline: none;
+      background-color: #fff;
+      color: #0f172a;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      box-sizing: border-box;
+    }
+    .form-select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent);
+    }
+    .table-header {
+      padding: 0.75rem 1rem;
+      text-align: left;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .table-cell {
+      padding: 0.75rem 1rem;
+      font-size: 0.875rem;
+      color: #374151;
+    }
+  </style>
+</head>
+<body class="h-full flex">
+
+{% if current_user.is_authenticated %}
+<!-- ══════════════════════════════════════════════════════════════════════════
+     SIDEBAR
+════════════════════════════════════════════════════════════════════════════ -->
+<aside class="sidebar-wrap w-64 flex-shrink-0 flex flex-col h-screen sticky top-0 overflow-y-auto">
+
+  <!-- ── Brand header ─────────────────────────────────────────── -->
+  <div class="px-4 py-5 flex-shrink-0" style="border-bottom: 1px solid rgba(255,255,255,0.08)">
+    <div class="flex items-center gap-3">
+      {% if logo_url %}
+      <img src="{{ logo_url }}" alt="Logo" class="h-8 w-8 object-contain rounded-lg">
+      {% else %}
+      <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+           style="background-color: var(--primary)">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 11h.01M12 11h.01M15 11h.01
+               M4 19h16a2 2 0 002-2V7a2 2 0 00-2-2H4a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+        </svg>
+      </div>
+      {% endif %}
+      <div class="min-w-0">
+        <p class="text-white font-semibold text-sm leading-tight truncate">{{ company_name }}</p>
+        <p class="text-xs" style="color:#475569">CPQ Platform</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Navigation ───────────────────────────────────────────── -->
+  <nav class="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto">
+
+    <!-- Dashboard (always shown) -->
+    {% set dash_url = url_for('admin.dashboard') if current_user.role == 'admin' else url_for('manager.dashboard') %}
+    {% set dash_active = (request.endpoint == 'admin.dashboard' and current_user.role == 'admin') or
+                         (request.endpoint == 'manager.dashboard' and current_user.role != 'admin') %}
+    <a href="{{ dash_url }}"
+       class="sidebar-link {% if dash_active %}active{% endif %}">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+          d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3
+             m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+      </svg>
+      Dashboard
+    </a>
+
+    <!-- ── SALES ──────────────────────────────────────────────── -->
+    {% set sales_active = 'customer' in request.endpoint or
+                          request.endpoint in ('sales.quotes','quotes.quote_new','quotes.quote_edit','quotes.quote_detail') %}
+    <div data-section="sales">
+      <button class="section-hdr {% if sales_active %}open{% endif %}" type="button">
+        Sales
+        <svg class="chv" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+        </svg>
+      </button>
+      <div class="section-body {% if not sales_active %}closed{% endif %}">
+        <a href="{{ url_for('sales.customers') }}"
+           class="sidebar-link {% if 'customer' in request.endpoint %}active{% endif %}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857
+                 M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857
+                 m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+          Customers
+        </a>
+        <a href="{{ url_for('sales.quotes') }}"
+           class="sidebar-link {% if request.endpoint == 'sales.quotes' %}active{% endif %}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293
+                 l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+          All Quotes
+        </a>
+        <a href="{{ url_for('quotes.quote_new') }}"
+           class="sidebar-link {% if request.endpoint == 'quotes.quote_new' %}active{% endif %}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+          </svg>
+          New Quote
+        </a>
+      </div>
+    </div>
+
+    <!-- ── MANAGEMENT (admin + manager only) ─────────────────── -->
+    {% if current_user.role in ('admin', 'manager') %}
+    {% set mgmt_active = request.endpoint in ('manager.dashboard','manager.approvals') or
+                         'reports' in request.endpoint %}
+    <div data-section="management">
+      <button class="section-hdr {% if mgmt_active %}open{% endif %}" type="button">
+        Management
+        <svg class="chv" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+        </svg>
+      </button>
+      <div class="section-body {% if not mgmt_active %}closed{% endif %}">
+        <a href="{{ url_for('manager.dashboard') }}"
+           class="sidebar-link {% if request.endpoint == 'manager.dashboard' %}active{% endif %}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9
+                 a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5
+                 a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+          </svg>
+          Manager View
+        </a>
+        <a href="{{ url_for('manager.approvals') }}"
+           class="sidebar-link {% if request.endpoint == 'manager.approvals' %}active{% endif %}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          Approvals
+          {% if pending_approvals > 0 %}
+          <span class="ml-auto text-white text-xs font-bold rounded-full px-1.5 py-0.5"
+                style="background:#ef4444; line-height:1.1">{{ pending_approvals }}</span>
+          {% endif %}
+        </a>
+        <a href="{{ url_for('reports.index') }}"
+           class="sidebar-link {% if 'reports' in request.endpoint %}active{% endif %}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+          </svg>
+          Reports
+        </a>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- ── BUSINESS ADMIN (admin only) ──────────────────────────── -->
+    {% if current_user.role == 'admin' %}
+    {% set biz_active = 'product' in request.endpoint or 'pricing' in request.endpoint or
+                        'configurator' in request.endpoint or 'segment' in request.endpoint or
+                        'tax' in request.endpoint or 'discount' in request.endpoint or
+                        'email' in request.endpoint %}
+    <div data-section="biz-admin">
+      <button class="section-hdr {% if biz_active %}open{% endif %}" type="button">
+        Business Admin
+        <svg class="chv" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+        </svg>
+      </button>
+      <div class="section-body {% if not biz_active %}closed{% endif %}">
+        <a href="{{ url_for('admin.products') }}"
+           class="sidebar-link {% if 'product' in request.endpoint %}active{% endif %}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+          </svg>
+          Products
+        </a>
+        <a href="{{ url_for('admin.pricing_rules') }}"
+           class="sidebar-link {% if 'pricing' in request.endpoint %}active{% endif %}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7
+                 a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
+          </svg>
+          Pricing Rules
+        </a>
+        <a href="{{ url_for('admin.configurator') }}"
+           class="sidebar-link {% if 'configurator' in request.endpoint %}active{% endif %}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4
+                 m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+          </svg>
+          Configurator
+        </a>
+        <a href="{{ url_for('admin.segments') }}"
+           class="sidebar-link {% if 'segment' in request.endpoint %}active{% endif %}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2
+                 m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+          </svg>
+          Segments
+        </a>
+        <a href="{{ url_for('admin.tax_settings') }}"
+           class="sidebar-link {% if 'tax' in request.endpoint %}active{% endif %}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6
+                 a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2z"/>
+          </svg>
+          Tax Settings
+        </a>
+        <a href="{{ url_for('admin.discount_thresholds') }}"
+           class="sidebar-link {% if 'discount' in request.endpoint %}active{% endif %}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M15 12H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          Discount Limits
+        </a>
+        <a href="{{ url_for('admin.email_templates') }}"
+           class="sidebar-link {% if 'email' in request.endpoint %}active{% endif %}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5
+                 a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+          </svg>
+          Email Templates
+        </a>
+      </div>
+    </div>
+
+    <!-- ── IT ADMIN (admin only) ──────────────────────────────── -->
+    {% set it_active = ('user' in request.endpoint and 'admin' in request.endpoint) or
+                       'theme' in request.endpoint or 'settings' in request.endpoint or
+                       'audit' in request.endpoint %}
+    <div data-section="it-admin">
+      <button class="section-hdr {% if it_active %}open{% endif %}" type="button">
+        IT Admin
+        <svg class="chv" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+        </svg>
+      </button>
+      <div class="section-body {% if not it_active %}closed{% endif %}">
+        <a href="{{ url_for('admin.users') }}"
+           class="sidebar-link {% if 'user' in request.endpoint and 'admin' in request.endpoint %}active{% endif %}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+          </svg>
+          Users
+        </a>
+        <a href="{{ url_for('admin.theme') }}"
+           class="sidebar-link {% if 'theme' in request.endpoint %}active{% endif %}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12
+                 a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0
+                 l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/>
+          </svg>
+          Theme &amp; Branding
+        </a>
+        <a href="{{ url_for('settings.index') }}"
+           class="sidebar-link {% if 'settings' in request.endpoint %}active{% endif %}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066
+                 c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924
+                 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724
+                 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066
+                 c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756
+                 -2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37
+                 .996.608 2.296.07 2.572-1.065z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+          App Settings
+        </a>
+        <a href="{{ url_for('admin.audit_log') }}"
+           class="sidebar-link {% if 'audit' in request.endpoint %}active{% endif %}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2
+                 M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+          </svg>
+          Audit Log
+        </a>
+      </div>
+    </div>
+    {% endif %}
+
+  </nav>
+
+  <!-- ── User footer ───────────────────────────────────────────── -->
+  <div class="px-4 py-4 flex-shrink-0" style="border-top: 1px solid rgba(255,255,255,0.08)">
+    <div class="flex items-center gap-2 mb-2">
+      <div class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
+           style="background-color: color-mix(in srgb, var(--primary) 30%, transparent)">
+        <span class="text-sm font-bold" style="color: var(--primary)">{{ current_user.name[0].upper() }}</span>
+      </div>
+      <div class="flex-1 min-w-0">
+        <p class="text-white text-sm font-medium truncate">{{ current_user.name }}</p>
+        <p class="text-xs" style="color:#64748b">{{ current_user.role_label }}</p>
+      </div>
+    </div>
+    <a href="{{ url_for('auth.logout') }}"
+       class="flex items-center gap-1.5 text-xs transition-colors"
+       style="color:#64748b; text-decoration:none"
+       onmouseover="this.style.color='#94a3b8'" onmouseout="this.style.color='#64748b'">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+          d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+      </svg>
+      Sign out
+    </a>
+  </div>
+
+</aside>
+{% endif %}
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     MAIN CONTENT
+════════════════════════════════════════════════════════════════════════════ -->
+<main class="flex-1 flex flex-col min-h-screen overflow-x-hidden">
+
+  {% if current_user.is_authenticated %}
+  <!-- Top bar -->
+  <header class="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between sticky top-0 z-10">
+    <div>
+      <h1 class="text-lg font-semibold text-slate-900">{% block page_title %}{% endblock %}</h1>
+      {% block page_subtitle %}<p class="text-sm text-slate-500"></p>{% endblock %}
+    </div>
+    <div class="flex items-center gap-3">
+      {% block header_actions %}{% endblock %}
+    </div>
+  </header>
+  {% endif %}
+
+  <!-- Flash messages -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div id="flash-container" class="px-6 pt-4 space-y-2">
+    {% for category, message in messages %}
+    {% set colors = {
+      'success': 'background:#f0fdf4; border-color:#bbf7d0; color:#166534',
+      'error':   'background:#fef2f2; border-color:#fecaca; color:#991b1b',
+      'warning': 'background:#fffbeb; border-color:#fde68a; color:#92400e',
+      'info':    'background:#eff6ff; border-color:#bfdbfe; color:#1e40af'
+    } %}
+    <div class="flex items-center gap-3 px-4 py-3 rounded-lg border text-sm font-medium flash-msg"
+         style="{{ colors.get(category, 'background:#f8fafc; border-color:#e2e8f0; color:#1e293b') }}; border-width:1px; border-style:solid">
+      <span class="flex-1">{{ message }}</span>
+      <button onclick="this.parentElement.remove()" style="opacity:0.6; background:none; border:none; cursor:pointer; font-size:1rem">✕</button>
+    </div>
+    {% endfor %}
+  </div>
+  <script>setTimeout(()=>{document.querySelectorAll('.flash-msg').forEach(el=>el.remove())},4000)</script>
+  {% endif %}
+  {% endwith %}
+
+  <!-- Toast container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
+
+  <!-- Page content -->
+  <div class="flex-1 p-6">
+    {% block content %}{% endblock %}
+  </div>
+
+</main>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     CONFIRM MODAL
+════════════════════════════════════════════════════════════════════════════ -->
+<div id="confirm-modal" class="fixed inset-0 z-50 flex items-center justify-center hidden"
+     style="background:rgba(0,0,0,0.5)">
+  <div class="bg-white rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl">
+    <h3 id="confirm-title" class="text-lg font-semibold text-slate-900 mb-2">Confirm</h3>
+    <p id="confirm-msg" class="text-slate-600 text-sm mb-6">Are you sure?</p>
+    <div class="flex gap-3 justify-end">
+      <button onclick="closeConfirm()" class="btn-secondary">Cancel</button>
+      <form id="confirm-form" method="POST">
+        <input type="hidden" name="_confirm" value="1"/>
+        <button type="submit" class="btn-danger">Confirm</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ── Confirm modal ──────────────────────────────────────────── */
+  function showConfirm(title, msg, action) {
+    document.getElementById('confirm-title').textContent = title;
+    document.getElementById('confirm-msg').textContent   = msg;
+    document.getElementById('confirm-form').action       = action;
+    document.getElementById('confirm-modal').classList.remove('hidden');
+  }
+  function closeConfirm() {
+    document.getElementById('confirm-modal').classList.add('hidden');
+  }
+  document.getElementById('confirm-modal')?.addEventListener('click', function(e) {
+    if (e.target === this) closeConfirm();
+  });
+
+  /* ── Toast ──────────────────────────────────────────────────── */
+  function showToast(msg, type='success') {
+    const colors = {success:'#16a34a', error:'#dc2626', info:'#2563eb', warning:'#d97706'};
+    const t = document.createElement('div');
+    t.style.cssText = `background:${colors[type]||colors.info};color:#fff;font-size:.875rem;
+      font-weight:500;padding:.75rem 1rem;border-radius:.5rem;box-shadow:0 4px 12px rgba(0,0,0,.2);
+      display:flex;align-items:center;gap:.5rem;max-width:20rem`;
+    t.innerHTML = `<span style="flex:1">${msg}</span>
+      <button onclick="this.parentElement.remove()" style="background:none;border:none;color:#fff;cursor:pointer;font-size:1rem">✕</button>`;
+    document.getElementById('toast-container').prepend(t);
+    setTimeout(() => t.remove(), 4000);
+  }
+
+  /* ── Sidebar accordion ──────────────────────────────────────── */
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[data-section]').forEach(function (section) {
+      const btn      = section.querySelector('.section-hdr');
+      const body     = section.querySelector('.section-body');
+      if (!btn || !body) return;
+
+      btn.addEventListener('click', function () {
+        const isOpen = !body.classList.contains('closed');
+        if (isOpen) {
+          body.classList.add('closed');
+          btn.classList.remove('open');
+        } else {
+          body.classList.remove('closed');
+          btn.classList.add('open');
+        }
+      });
+    });
+  });
+</script>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

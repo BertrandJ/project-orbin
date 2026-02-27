@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Edit' if product else 'New' }} Product{% endblock %}
+{% block page_title %}{{ 'Edit Product' if product else 'New Product' }}{% endblock %}
+{% block header_actions %}
+  <a href="{{ url_for('admin.products') }}" class="btn-secondary">← Back to Products</a>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl">
+  <form method="POST" class="space-y-5">
+    <div class="card p-6 space-y-4">
+      <h3 class="font-semibold text-slate-900 border-b border-slate-100 pb-3">Basic Info</h3>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="form-label">SKU <span class="text-red-500">*</span></label>
+          <input type="text" name="sku" required value="{{ product.sku if product else '' }}" class="form-input" placeholder="PROD-001"/>
+        </div>
+        <div>
+          <label class="form-label">Category</label>
+          <select name="category_id" class="form-select">
+            <option value="">Uncategorized</option>
+            {% for cat in categories %}
+            <option value="{{ cat.id }}" {% if product and product.category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="form-label">Product Name <span class="text-red-500">*</span></label>
+        <input type="text" name="name" required value="{{ product.name if product else '' }}" class="form-input" placeholder="My Awesome Product"/>
+      </div>
+      <div>
+        <label class="form-label">Description</label>
+        <textarea name="description" rows="3" class="form-input" placeholder="Product description…">{{ product.description if product else '' }}</textarea>
+      </div>
+      <div>
+        <label class="form-label">Image URL</label>
+        <input type="url" name="image_url" value="{{ product.image_url if product else '' }}" class="form-input" placeholder="https://…"/>
+      </div>
+    </div>
+
+    <div class="card p-6 space-y-4">
+      <h3 class="font-semibold text-slate-900 border-b border-slate-100 pb-3">Pricing</h3>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="form-label">Base Price ($) <span class="text-red-500">*</span></label>
+          <input type="number" name="base_price" step="0.01" min="0" required
+                 value="{{ product.base_price if product else '0.00' }}" class="form-input"/>
+        </div>
+        <div>
+          <label class="form-label">Cost ($)</label>
+          <input type="number" name="cost" step="0.01" min="0"
+                 value="{{ product.cost if product else '0.00' }}" class="form-input"/>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-6 space-y-4">
+      <h3 class="font-semibold text-slate-900 border-b border-slate-100 pb-3">Billing Type</h3>
+      <div class="flex items-center gap-3">
+        <input type="checkbox" name="is_recurring" id="is_recurring" value="1"
+               {% if product and product.is_recurring %}checked{% endif %}
+               class="w-4 h-4 rounded border-slate-300 text-blue-600"/>
+        <label for="is_recurring" class="text-sm font-medium text-slate-700">Recurring product</label>
+      </div>
+      <div id="recurring_options" class="{% if not (product and product.is_recurring) %}hidden{% endif %}">
+        <label class="form-label">Billing Period</label>
+        <select name="recurring_period" class="form-select w-48">
+          <option value="monthly" {% if product and product.recurring_period == 'monthly' %}selected{% endif %}>Monthly</option>
+          <option value="annual" {% if product and product.recurring_period == 'annual' %}selected{% endif %}>Annual</option>
+          <option value="quarterly" {% if product and product.recurring_period == 'quarterly' %}selected{% endif %}>Quarterly</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card p-6">
+      <h3 class="font-semibold text-slate-900 border-b border-slate-100 pb-3 mb-4">Visibility</h3>
+      <div class="flex items-center gap-3">
+        <input type="checkbox" name="is_active" id="is_active" value="1"
+               {% if not product or product.is_active %}checked{% endif %}
+               class="w-4 h-4 rounded border-slate-300 text-blue-600"/>
+        <label for="is_active" class="text-sm font-medium text-slate-700">Active (visible in quote builder)</label>
+      </div>
+    </div>
+
+    <div class="flex gap-3">
+      <button type="submit" class="btn-primary">{{ 'Update Product' if product else 'Create Product' }}</button>
+      <a href="{{ url_for('admin.products') }}" class="btn-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('is_recurring').addEventListener('change', function() {
+  document.getElementById('recurring_options').classList.toggle('hidden', !this.checked);
+});
+</script>
+{% endblock %}

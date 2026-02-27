@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block title %}Approval Queue{% endblock %}
+{% block page_title %}Approval Queue{% endblock %}
+{% block page_subtitle %}<p class="text-sm text-slate-500">{{ pending|length }} pending review(s)</p>{% endblock %}
+
+{% block content %}
+{% if pending %}
+<div class="card overflow-hidden mb-6">
+  <div class="px-5 py-4 border-b border-slate-100">
+    <h3 class="font-semibold text-slate-900">Pending Approvals</h3>
+  </div>
+  <div class="divide-y divide-slate-100">
+    {% for req in pending %}
+    <div class="px-5 py-4">
+      <div class="flex items-start justify-between gap-4">
+        <div class="flex-1">
+          <div class="flex items-center gap-2 mb-1">
+            <a href="{{ url_for('quotes.quote_detail', qid=req.quote_id) }}" class="font-semibold text-blue-600 hover:underline">{{ req.quote.quote_number }}</a>
+            <span class="badge bg-purple-100 text-purple-700">{{ req.discount_percentage }}% discount</span>
+          </div>
+          <p class="text-sm text-slate-600">
+            Customer: <strong>{{ req.quote.customer.display_name if req.quote.customer else '—' }}</strong> ·
+            Total: <strong>${{ '{:,.2f}'.format(req.quote.total) }}</strong>
+          </p>
+          <p class="text-xs text-slate-400 mt-1">Requested by {{ req.requested_by.name }} on {{ req.created_at.strftime('%b %d, %Y at %H:%M') }}</p>
+          {% if req.comments %}<p class="text-xs text-slate-500 mt-1 italic">Note: {{ req.comments }}</p>{% endif %}
+        </div>
+        <div class="flex flex-col gap-2 w-64 flex-shrink-0">
+          <form method="POST" action="{{ url_for('manager.approval_approve', aid=req.id) }}" class="flex gap-2">
+            <input type="text" name="comment" placeholder="Comment (optional)" class="form-input text-xs flex-1"/>
+            <button class="btn-primary text-xs px-3">✓ Approve</button>
+          </form>
+          <form method="POST" action="{{ url_for('manager.approval_reject', aid=req.id) }}" class="flex gap-2">
+            <input type="text" name="comment" placeholder="Reason" class="form-input text-xs flex-1"/>
+            <button class="btn-danger text-xs px-3">✕ Reject</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% else %}
+<div class="card p-12 text-center mb-6">
+  <p class="text-slate-400">No pending approvals 🎉</p>
+</div>
+{% endif %}
+
+{% if reviewed %}
+<div class="card overflow-hidden">
+  <div class="px-5 py-4 border-b border-slate-100">
+    <h3 class="font-semibold text-slate-900">Recently Reviewed</h3>
+  </div>
+  <table class="w-full">
+    <thead class="bg-slate-50 border-b border-slate-200">
+      <tr>
+        <th class="table-header">Quote</th>
+        <th class="table-header">Requested By</th>
+        <th class="table-header">Discount</th>
+        <th class="table-header">Decision</th>
+        <th class="table-header">Reviewed By</th>
+        <th class="table-header">Date</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for req in reviewed %}
+      <tr>
+        <td class="table-cell"><a href="{{ url_for('quotes.quote_detail', qid=req.quote_id) }}" class="text-blue-600 font-medium">{{ req.quote.quote_number }}</a></td>
+        <td class="table-cell">{{ req.requested_by.name }}</td>
+        <td class="table-cell">{{ req.discount_percentage }}%</td>
+        <td class="table-cell">
+          {% if req.status == 'approved' %}<span class="badge bg-green-100 text-green-700">Approved</span>
+          {% else %}<span class="badge bg-red-100 text-red-700">Rejected</span>{% endif %}
+        </td>
+        <td class="table-cell">{{ req.reviewed_by.name if req.reviewed_by else '—' }}</td>
+        <td class="table-cell text-xs text-slate-400">{{ req.reviewed_at.strftime('%b %d, %Y') if req.reviewed_at else '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

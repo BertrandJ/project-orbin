@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-50">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Quote {{ quote.quote_number }} from {{ company.company_name }}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen">
+  <div class="max-w-3xl mx-auto py-8 px-4">
+    <!-- Header -->
+    <div class="text-center mb-8">
+      <h1 class="text-2xl font-bold text-slate-900">{{ company.company_name }}</h1>
+      {% if company.company_address %}<p class="text-slate-500 text-sm mt-1">{{ company.company_address.replace('\n', ' · ') }}</p>{% endif %}
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <!-- Quote header -->
+      <div class="bg-blue-600 px-6 py-5 text-white">
+        <div class="flex justify-between items-start">
+          <div>
+            <p class="text-blue-200 text-sm">Quote Number</p>
+            <p class="text-2xl font-bold">{{ quote.quote_number }}</p>
+          </div>
+          <div class="text-right">
+            <span class="inline-block px-3 py-1 rounded-full text-sm font-medium
+              {% if quote.status == 'won' %}bg-green-500{% elif quote.status == 'lost' %}bg-red-500{% elif quote.status == 'expired' %}bg-orange-500{% else %}bg-blue-500{% endif %}
+              text-white border border-white/20">
+              {{ quote.status_label }}
+            </span>
+          </div>
+        </div>
+        <div class="mt-3 flex gap-6 text-sm text-blue-100">
+          {% if quote.valid_until %}<span>Valid until: {{ quote.valid_until.strftime('%B %d, %Y') }}</span>{% endif %}
+          <span>Currency: {{ quote.currency }}</span>
+        </div>
+      </div>
+
+      <!-- Customer info -->
+      {% if quote.customer %}
+      <div class="px-6 py-4 border-b border-slate-100">
+        <p class="text-xs text-slate-400 mb-1">Prepared for</p>
+        <p class="font-semibold text-slate-900">{{ quote.customer.display_name }}</p>
+        {% if quote.customer.email %}<p class="text-sm text-slate-500">{{ quote.customer.email }}</p>{% endif %}
+      </div>
+      {% endif %}
+
+      <!-- Line items -->
+      <div class="px-6 py-4">
+        <table class="w-full">
+          <thead>
+            <tr class="border-b border-slate-200">
+              <th class="text-left text-xs font-semibold text-slate-500 pb-2 uppercase">Description</th>
+              <th class="text-center text-xs font-semibold text-slate-500 pb-2 uppercase">Qty</th>
+              <th class="text-right text-xs font-semibold text-slate-500 pb-2 uppercase">Price</th>
+              <th class="text-right text-xs font-semibold text-slate-500 pb-2 uppercase">Total</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-50">
+            {% for item in quote.line_items %}
+            <tr>
+              <td class="py-3">
+                <p class="font-medium text-slate-900">{{ item.description or (item.product.name if item.product else '—') }}</p>
+                {% if item.is_recurring %}<p class="text-xs text-blue-600">Billed {{ item.recurring_period }}</p>{% endif %}
+              </td>
+              <td class="py-3 text-center text-slate-600">{{ item.quantity|int }}</td>
+              <td class="py-3 text-right text-slate-600">${{ '{:,.2f}'.format(item.unit_price) }}</td>
+              <td class="py-3 text-right font-semibold">${{ '{:,.2f}'.format(item.line_total) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Totals -->
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-100">
+        <div class="max-w-xs ml-auto space-y-2">
+          <div class="flex justify-between text-sm"><span class="text-slate-500">Subtotal</span><span>${{ '{:,.2f}'.format(quote.subtotal) }}</span></div>
+          {% if quote.tax_amount %}<div class="flex justify-between text-sm"><span class="text-slate-500">Tax</span><span>${{ '{:,.2f}'.format(quote.tax_amount) }}</span></div>{% endif %}
+          <div class="flex justify-between font-bold text-xl border-t border-slate-200 pt-2"><span>Total</span><span class="text-green-600">${{ '{:,.2f}'.format(quote.total) }}</span></div>
+        </div>
+      </div>
+
+      {% if quote.terms %}
+      <div class="px-6 py-4 border-t border-slate-100">
+        <p class="text-xs font-semibold text-slate-500 uppercase mb-1">Terms & Conditions</p>
+        <p class="text-sm text-slate-600 whitespace-pre-line">{{ quote.terms }}</p>
+      </div>
+      {% endif %}
+
+      <!-- Accept / Reject -->
+      {% if quote.status not in ('won','lost','expired') %}
+      <div class="px-6 py-5 border-t border-slate-100 bg-white">
+        <h3 class="font-semibold text-slate-900 mb-4 text-center">Ready to proceed?</h3>
+        {% if quote.customer_signature %}
+        <div class="bg-green-50 border border-green-200 rounded-xl p-4 text-center">
+          <p class="text-green-700 font-medium">✅ Accepted by {{ quote.customer_signature }}</p>
+        </div>
+        {% else %}
+        <form method="POST" action="{{ url_for('quotes.quote_accept', token=quote.public_token) }}" class="space-y-3">
+          <p class="text-sm text-slate-600 text-center">Type your full name to electronically accept this quote.</p>
+          <input type="text" name="signature" required placeholder="Your full name" class="w-full border border-slate-200 rounded-xl px-4 py-3 text-center font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"/>
+          <button class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-3 rounded-xl transition-colors">
+            ✅ Accept & Sign Quote
+          </button>
+        </form>
+        <form method="POST" action="{{ url_for('quotes.quote_reject', token=quote.public_token) }}" class="mt-3">
+          <div class="flex gap-2">
+            <input type="text" name="reason" placeholder="Reason for declining (optional)" class="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300"/>
+            <button class="text-sm text-red-500 hover:text-red-700 border border-red-200 px-4 py-2 rounded-xl hover:bg-red-50 transition-colors">Decline</button>
+          </div>
+        </form>
+        {% endif %}
+      </div>
+      {% elif quote.status == 'won' %}
+      <div class="px-6 py-5 border-t border-slate-100 bg-green-50 text-center">
+        <p class="text-green-700 font-semibold text-lg">✅ Quote Accepted</p>
+        {% if quote.customer_signature %}<p class="text-green-600 text-sm mt-1">Signed by {{ quote.customer_signature }}</p>{% endif %}
+      </div>
+      {% elif quote.status == 'expired' %}
+      <div class="px-6 py-5 border-t border-slate-100 bg-orange-50 text-center">
+        <p class="text-orange-700 font-semibold">⏰ This quote has expired</p>
+        <p class="text-orange-600 text-sm mt-1">Please contact us for an updated quote.</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <p class="text-center text-xs text-slate-400 mt-6">Powered by CPQ Platform · {{ company.company_name }}</p>
+  </div>
+</body>
+</html>

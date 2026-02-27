@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% block title %}Customers{% endblock %}
+{% block page_title %}Customers{% endblock %}
+{% block page_subtitle %}<p class="text-sm text-slate-500">{{ customers|length }} customer(s)</p>{% endblock %}
+{% block header_actions %}
+  <a href="{{ url_for('sales.customer_new') }}" class="btn-primary">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
+    Add Customer
+  </a>
+{% endblock %}
+
+{% block content %}
+<div class="card p-4 mb-4 flex gap-3 flex-wrap">
+  <form method="GET" class="flex gap-3 flex-wrap flex-1">
+    <input type="text" name="q" value="{{ search }}" placeholder="Search name, company, email…" class="form-input flex-1 min-w-48"/>
+    <select name="segment" class="form-select w-44">
+      <option value="">All segments</option>
+      {% for seg in segments %}
+      <option value="{{ seg.id }}" {% if seg_id|string == seg.id|string %}selected{% endif %}>{{ seg.name }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn-primary">Filter</button>
+    {% if search or seg_id %}<a href="{{ url_for('sales.customers') }}" class="btn-secondary">Clear</a>{% endif %}
+  </form>
+</div>
+
+{% if customers %}
+<div class="card overflow-hidden">
+  <table class="w-full">
+    <thead class="bg-slate-50 border-b border-slate-200">
+      <tr>
+        <th class="table-header">Customer</th>
+        <th class="table-header">Contact</th>
+        <th class="table-header">Segment</th>
+        <th class="table-header text-center">Quotes</th>
+        <th class="table-header">Actions</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for c in customers %}
+      <tr class="hover:bg-slate-50">
+        <td class="table-cell">
+          <div class="font-medium text-slate-900">{{ c.company or c.contact_name }}</div>
+          {% if c.company %}<div class="text-xs text-slate-400">{{ c.contact_name }}</div>{% endif %}
+        </td>
+        <td class="table-cell">
+          <div class="text-sm text-slate-600">{{ c.email or '—' }}</div>
+          <div class="text-xs text-slate-400">{{ c.phone or '' }}</div>
+        </td>
+        <td class="table-cell">
+          {% if c.segment %}<span class="badge bg-purple-100 text-purple-700">{{ c.segment.name }}</span>
+          {% else %}<span class="text-slate-300 text-xs">None</span>{% endif %}
+        </td>
+        <td class="table-cell text-center">
+          <span class="font-semibold text-slate-700">{{ c.quotes|length }}</span>
+        </td>
+        <td class="table-cell">
+          <div class="flex gap-3">
+            <a href="{{ url_for('sales.customer_detail', cid=c.id) }}" class="text-blue-600 text-xs font-medium">View</a>
+            <a href="{{ url_for('sales.customer_edit', cid=c.id) }}" class="text-slate-600 text-xs font-medium">Edit</a>
+            <a href="{{ url_for('quotes.quote_new') }}?customer_id={{ c.id }}" class="text-green-600 text-xs font-medium">New Quote</a>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card p-12 text-center">
+  <svg class="w-12 h-12 text-slate-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+  <p class="text-slate-500 font-medium">No customers found</p>
+  <p class="text-slate-400 text-sm mt-1 mb-4">Add your first customer to get started</p>
+  <a href="{{ url_for('sales.customer_new') }}" class="btn-primary mx-auto">Add Customer</a>
+</div>
+{% endif %}
+{% endblock %}

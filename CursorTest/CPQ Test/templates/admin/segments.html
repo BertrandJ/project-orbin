@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}Segments{% endblock %}
+{% block page_title %}Customer Segments{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  <div class="card p-6">
+    <h3 class="font-semibold text-slate-900 mb-4">Add Segment</h3>
+    <form method="POST">
+      <input type="hidden" name="action" value="create"/>
+      <div class="space-y-3">
+        <div><label class="form-label">Name</label><input type="text" name="name" required class="form-input" placeholder="Enterprise"/></div>
+        <div><label class="form-label">Description</label><textarea name="description" rows="2" class="form-input" placeholder="Large enterprise accounts"></textarea></div>
+        <div><label class="form-label">Auto-Discount (%)</label>
+        <input type="number" name="discount_percentage" step="0.1" min="0" max="100" value="0" class="form-input" placeholder="0"/>
+        <p class="text-xs text-slate-400 mt-1">Applied automatically when customer segment matches</p></div>
+        <button class="btn-primary">Add Segment</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-100">
+      <h3 class="font-semibold text-slate-900">Segments ({{ segments|length }})</h3>
+    </div>
+    {% if segments %}
+    <ul class="divide-y divide-slate-100">
+      {% for seg in segments %}
+      <li class="px-5 py-4">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="font-semibold text-slate-900">{{ seg.name }}</p>
+            {% if seg.description %}<p class="text-xs text-slate-400">{{ seg.description }}</p>{% endif %}
+            <p class="text-xs text-slate-500 mt-1">{{ seg.customers|length }} customer(s) &bull; {{ seg.discount_percentage }}% auto-discount</p>
+          </div>
+          <form method="POST" onsubmit="return confirm('Delete segment {{ seg.name }}?')">
+            <input type="hidden" name="action" value="delete"/>
+            <input type="hidden" name="id" value="{{ seg.id }}"/>
+            <button class="text-red-500 hover:text-red-700 text-xs font-medium">Delete</button>
+          </form>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="px-5 py-8 text-center text-slate-400 text-sm">No segments yet — add your first one!</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

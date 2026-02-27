@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% block title %}Products{% endblock %}
+{% block page_title %}Product Catalog{% endblock %}
+{% block page_subtitle %}<p class="text-sm text-slate-500">{{ products|length }} product(s)</p>{% endblock %}
+{% block header_actions %}
+  <a href="{{ url_for('admin.categories') }}" class="btn-secondary">Categories</a>
+  <a href="{{ url_for('admin.product_new') }}" class="btn-primary">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+    Add Product
+  </a>
+{% endblock %}
+
+{% block content %}
+<!-- Filters -->
+<div class="card p-4 mb-4 flex gap-3 flex-wrap">
+  <form method="GET" class="flex gap-3 flex-wrap flex-1">
+    <input type="text" name="q" value="{{ search }}" placeholder="Search SKU or name…" class="form-input flex-1 min-w-48"/>
+    <select name="category" class="form-select w-44">
+      <option value="">All categories</option>
+      {% for cat in categories %}
+      <option value="{{ cat.id }}" {% if cat_id|string == cat.id|string %}selected{% endif %}>{{ cat.name }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn-primary">Filter</button>
+    {% if search or cat_id %}<a href="{{ url_for('admin.products') }}" class="btn-secondary">Clear</a>{% endif %}
+  </form>
+</div>
+
+{% if products %}
+<div class="card overflow-hidden">
+  <table class="w-full">
+    <thead class="bg-slate-50 border-b border-slate-200">
+      <tr>
+        <th class="table-header">Product</th>
+        <th class="table-header">SKU</th>
+        <th class="table-header">Category</th>
+        <th class="table-header text-right">Base Price</th>
+        <th class="table-header text-right">Cost</th>
+        <th class="table-header text-center">Recurring</th>
+        <th class="table-header text-center">Status</th>
+        <th class="table-header">Actions</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for p in products %}
+      <tr class="hover:bg-slate-50">
+        <td class="table-cell">
+          <div class="font-medium text-slate-900">{{ p.name }}</div>
+          {% if p.description %}<div class="text-xs text-slate-400 truncate max-w-xs">{{ p.description[:80] }}</div>{% endif %}
+        </td>
+        <td class="table-cell"><code class="bg-slate-100 px-1.5 py-0.5 rounded text-xs">{{ p.sku }}</code></td>
+        <td class="table-cell text-slate-500">{{ p.category.name if p.category else '—' }}</td>
+        <td class="table-cell text-right font-semibold">${{ '{:,.2f}'.format(p.base_price) }}</td>
+        <td class="table-cell text-right text-slate-500">${{ '{:,.2f}'.format(p.cost) }}</td>
+        <td class="table-cell text-center">
+          {% if p.is_recurring %}<span class="badge bg-blue-100 text-blue-700">{{ p.recurring_period }}</span>{% else %}<span class="text-slate-300">—</span>{% endif %}
+        </td>
+        <td class="table-cell text-center">
+          {% if p.is_active %}<span class="badge bg-green-100 text-green-700">Active</span>{% else %}<span class="badge bg-red-100 text-red-700">Inactive</span>{% endif %}
+        </td>
+        <td class="table-cell">
+          <div class="flex gap-2">
+            <a href="{{ url_for('admin.product_edit', pid=p.id) }}" class="text-blue-600 hover:text-blue-800 text-xs font-medium">Edit</a>
+            <a href="{{ url_for('admin.configurator') }}?product_id={{ p.id }}" class="text-purple-600 hover:text-purple-800 text-xs font-medium">Options</a>
+            <button onclick="showConfirm('Deactivate Product','Deactivate {{ p.name }}?','{{ url_for('admin.product_delete', pid=p.id) }}')" class="text-red-500 hover:text-red-700 text-xs font-medium">Delete</button>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card p-12 text-center">
+  <svg class="w-12 h-12 text-slate-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+  <p class="text-slate-500 font-medium">No products yet</p>
+  <p class="text-slate-400 text-sm mt-1 mb-4">Add your first product to get started</p>
+  <a href="{{ url_for('admin.product_new') }}" class="btn-primary mx-auto">Add Product</a>
+</div>
+{% endif %}
+{% endblock %}

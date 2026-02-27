@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}Version History — {{ quote.quote_number }}{% endblock %}
+{% block page_title %}Version History: {{ quote.quote_number }}{% endblock %}
+{% block header_actions %}<a href="{{ url_for('quotes.quote_detail', qid=quote.id) }}" class="btn-secondary">← Back to Quote</a>{% endblock %}
+
+{% block content %}
+{% if quote.versions %}
+<div class="space-y-4">
+  {% for version in quote.versions %}
+  <div class="card p-5">
+    <div class="flex items-center justify-between mb-3">
+      <div>
+        <span class="font-semibold text-slate-900">Version {{ version.version_number }}</span>
+        {% if loop.first %}<span class="ml-2 badge bg-blue-100 text-blue-700">Latest</span>{% endif %}
+      </div>
+      <div class="text-right">
+        <p class="text-sm text-slate-500">{{ version.created_at.strftime('%B %d, %Y at %H:%M') }}</p>
+        {% if version.created_by %}<p class="text-xs text-slate-400">by {{ version.created_by.name }}</p>{% endif %}
+      </div>
+    </div>
+    {% if version.snapshot_data %}
+    {% set snap = version.snapshot_data | from_json %}
+    <div class="grid grid-cols-3 gap-4 text-sm">
+      <div><p class="text-slate-400">Status</p><p class="font-medium">{{ snap.get('status','—').replace('_',' ').title() }}</p></div>
+      <div><p class="text-slate-400">Total</p><p class="font-semibold text-green-600">${{ '{:,.2f}'.format(snap.get('total', 0)) }}</p></div>
+      <div><p class="text-slate-400">Line Items</p><p class="font-medium">{{ snap.get('line_items',[])|length }}</p></div>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card p-12 text-center">
+  <p class="text-slate-400">No version history yet</p>
+</div>
+{% endif %}
+{% endblock %}

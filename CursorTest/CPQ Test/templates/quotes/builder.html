@@ -1,0 +1,618 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Edit Quote ' ~ quote.quote_number if quote else 'New Quote' }}{% endblock %}
+{% block page_title %}{{ 'Edit ' ~ quote.quote_number if quote else 'New Quote' }}{% endblock %}
+{% block page_subtitle %}<p class="text-sm text-slate-500">{% if quote %}Editing quote — {{ quote.status_label }}{% else %}Configure products, pricing & delivery{% endif %}</p>{% endblock %}
+{% block header_actions %}
+  {% if quote %}<a href="{{ url_for('quotes.quote_detail', qid=quote.id) }}" class="btn-secondary">← View Quote</a>{% endif %}
+  <button onclick="saveQuote('draft')" id="save-btn" class="btn-secondary">Save Draft</button>
+  <button onclick="saveQuote('send')" class="btn-primary">Save & Send</button>
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+  <!-- Left: Line items -->
+  <div class="xl:col-span-2 space-y-4">
+
+    <!-- Customer + meta -->
+    <div class="card p-5">
+      <h3 class="font-semibold text-slate-900 mb-4">Quote Details</h3>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="form-label">Customer <span class="text-red-500">*</span></label>
+          <div class="relative">
+            <input type="text" id="customer-search" placeholder="Search customers…"
+                   class="form-input pr-8"
+                   value="{{ quote.customer.display_name if quote and quote.customer else '' }}"
+                   autocomplete="off"/>
+            <div id="customer-dropdown" class="absolute z-20 bg-white border border-slate-200 rounded-lg shadow-lg w-full mt-1 hidden max-h-48 overflow-y-auto"></div>
+          </div>
+          <input type="hidden" id="customer_id" value="{{ quote.customer_id or '' }}"/>
+          <a href="{{ url_for('sales.customer_new') }}?next={{ url_for('quotes.quote_new') }}" class="text-xs text-blue-600 mt-1 inline-block">+ Create new customer</a>
+        </div>
+        <div>
+          <label class="form-label">Tax Rate</label>
+          <select id="tax_rate_id" class="form-select" onchange="updateTotals()">
+            <option value="">No tax</option>
+            {% for tax in tax_rates %}
+            <option value="{{ tax.id }}" data-rate="{{ tax.rate }}"
+              {% if (quote and quote.tax_rate_id == tax.id) or (not quote and default_tax and default_tax.id == tax.id) %}selected{% endif %}>
+              {{ tax.name }} ({{ tax.rate }}%)
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label">Currency</label>
+          <select id="currency" class="form-select">
+            {% for cur in ['USD','EUR','GBP','CAD','AUD','JPY','CHF','INR'] %}
+            <option {% if (quote and quote.currency == cur) or (not quote and settings.currency == cur) %}selected{% endif %}>{{ cur }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label">Validity (days)</label>
+          <input type="number" id="validity_days" min="1" value="{{ quote.validity_days if quote else settings.validity_days }}" class="form-input" onchange="updateTotals()"/>
+        </div>
+      </div>
+    </div>
+
+    <!-- Line items -->
+    <div class="card p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-semibold text-slate-900">Line Items</h3>
+        <div class="flex gap-2">
+          <button onclick="addSection()" class="btn-secondary text-xs">+ Section</button>
+          <div class="relative">
+            <input type="text" id="product-search" placeholder="🔍 Add product…"
+                   class="form-input text-sm w-64" autocomplete="off"/>
+            <div id="product-dropdown" class="absolute z-20 bg-white border border-slate-200 rounded-lg shadow-lg w-full mt-1 hidden max-h-60 overflow-y-auto"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section tabs -->
+      <div id="section-tabs" class="flex gap-2 mb-4 flex-wrap"></div>
+
+      <!-- Items container -->
+      <div id="line-items-container">
+        <p id="empty-state" class="text-center text-slate-400 text-sm py-8 {% if quote and quote.line_items %}hidden{% endif %}">
+          Search for products above to add line items
+        </p>
+      </div>
+
+      <div class="mt-3 flex gap-2">
+        <button onclick="addManualItem()" class="text-xs text-blue-600 hover:underline">+ Add manual line item</button>
+      </div>
+    </div>
+
+    <!-- Notes & Terms -->
+    <div class="card p-5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="form-label">Internal Notes</label>
+          <textarea id="notes" rows="4" class="form-input text-sm" placeholder="Notes visible only to your team…">{{ quote.notes if quote else '' }}</textarea>
+        </div>
+        <div>
+          <label class="form-label">Terms & Conditions</label>
+          <textarea id="terms" rows="4" class="form-input text-sm" placeholder="Payment terms, conditions…">{{ quote.terms if quote else settings.default_terms }}</textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Summary -->
+  <div class="space-y-4">
+    <div class="card p-5 sticky top-20">
+      <h3 class="font-semibold text-slate-900 mb-4">Quote Summary</h3>
+
+      <div class="space-y-2 mb-4">
+        <div class="flex justify-between text-sm">
+          <span class="text-slate-500">Subtotal</span>
+          <span class="font-medium" id="summary-subtotal">$0.00</span>
+        </div>
+        <div class="flex justify-between text-sm" id="discount-row" style="display:none!important">
+          <span class="text-slate-500">Discount</span>
+          <span class="font-medium text-red-600" id="summary-discount">-$0.00</span>
+        </div>
+        <div class="flex justify-between text-sm">
+          <span class="text-slate-500">Tax (<span id="tax-pct">0</span>%)</span>
+          <span id="summary-tax">$0.00</span>
+        </div>
+        <div class="border-t border-slate-200 pt-2 mt-2 flex justify-between font-bold text-lg">
+          <span>Total</span>
+          <span id="summary-total" class="text-green-600">$0.00</span>
+        </div>
+        <div class="flex justify-between text-xs text-blue-600 mt-1">
+          <span>MRR</span><span id="summary-mrr">$0</span>
+        </div>
+        <div class="flex justify-between text-xs text-indigo-600">
+          <span>ARR</span><span id="summary-arr">$0</span>
+        </div>
+      </div>
+
+      <!-- Discount threshold warning -->
+      <div id="discount-warning" class="hidden mb-4 p-3 rounded-lg bg-yellow-50 border border-yellow-200">
+        <p class="text-xs font-semibold text-yellow-800">⚠ Discount exceeds your limit</p>
+        <p class="text-xs text-yellow-700 mt-1" id="discount-warning-msg"></p>
+      </div>
+
+      <div class="space-y-2">
+        <button onclick="saveQuote('draft')" class="w-full btn-secondary justify-center">Save as Draft</button>
+        <button onclick="saveQuote('send')" class="w-full btn-primary justify-center">Save & Mark Sent</button>
+        {% if quote %}<a href="{{ url_for('quotes.quote_pdf', qid=quote.id) }}" target="_blank" class="w-full btn-secondary justify-center">📄 Preview PDF</a>{% endif %}
+      </div>
+
+      {% if quote %}
+      <div class="mt-4 pt-4 border-t border-slate-100">
+        <p class="text-xs text-slate-400">Last saved: {{ quote.updated_at.strftime('%b %d, %Y %H:%M') }}</p>
+        <p class="text-xs text-slate-400">Versions: {{ quote.versions|length }}</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Options modal -->
+<div id="options-modal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden">
+  <div class="bg-white rounded-xl p-6 max-w-lg w-full mx-4 shadow-2xl max-h-screen overflow-y-auto">
+    <h3 class="font-semibold text-slate-900 mb-4">Configure Options</h3>
+    <div id="options-modal-content"></div>
+    <div class="flex gap-3 justify-end mt-5">
+      <button onclick="document.getElementById('options-modal').classList.add('hidden')" class="btn-secondary">Cancel</button>
+      <button onclick="saveOptions()" class="btn-primary">Apply</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+const MAX_DISCOUNT = {{ current_user.max_discount }};
+const QUOTE_ID = {{ quote.id if quote else 'null' }};
+const SAVE_URL = QUOTE_ID ? `/quote/${QUOTE_ID}/edit` : '/quote/new';
+
+let lineItems = [];
+let sections = ['Main'];
+let activeSection = 'Main';
+let itemCounter = 0;
+let optionsTargetId = null;
+
+// Pre-populate from existing quote
+{% if quote and quote.line_items %}
+lineItems = {{ quote.line_items | map(attribute='__dict__') | list | tojson }};
+// Rebuild from template data
+lineItems = [];
+{% for li in quote.line_items %}
+lineItems.push({
+  _id: itemCounter++,
+  id: {{ li.id }},
+  product_id: {{ li.product_id or 'null' }},
+  product_name: {{ (li.product.name if li.product else li.description) | tojson }},
+  section: {{ li.section | tojson }},
+  description: {{ (li.description or '') | tojson }},
+  quantity: {{ li.quantity }},
+  unit_price: {{ li.unit_price }},
+  manual_discount: {{ li.manual_discount }},
+  manual_discount_type: {{ li.manual_discount_type | tojson }},
+  line_total: {{ li.line_total }},
+  is_recurring: {{ 'true' if li.is_recurring else 'false' }},
+  recurring_period: {{ li.recurring_period | tojson }},
+  notes: {{ (li.notes or '') | tojson }},
+  options: [],
+});
+{% endfor %}
+
+// Rebuild sections
+sections = [...new Set(lineItems.map(li => li.section))];
+if (!sections.includes('Main')) sections.unshift('Main');
+{% endif %}
+
+// ── Customer Search ────────────────────────────────────────────────────────────
+const customerSearch = document.getElementById('customer-search');
+const customerDropdown = document.getElementById('customer-dropdown');
+let customerTimer;
+
+customerSearch.addEventListener('input', () => {
+  clearTimeout(customerTimer);
+  customerTimer = setTimeout(async () => {
+    const q = customerSearch.value.trim();
+    if (!q) { customerDropdown.classList.add('hidden'); return; }
+    const res = await fetch(`/api/v1/customers?q=${encodeURIComponent(q)}`);
+    const data = await res.json();
+    customerDropdown.innerHTML = data.length
+      ? data.map(c => `<div class="px-3 py-2 hover:bg-slate-100 cursor-pointer text-sm" data-id="${c.id}" data-segment="${c.segment_id || ''}" onclick="selectCustomer(this, '${c.display_name}', ${c.segment_id || null})"><strong>${c.display_name}</strong>${c.email ? ' <span class="text-slate-400">'+c.email+'</span>' : ''}</div>`).join('')
+      : '<div class="px-3 py-2 text-slate-400 text-sm">No customers found</div>';
+    customerDropdown.classList.remove('hidden');
+  }, 250);
+});
+
+function selectCustomer(el, name, segmentId) {
+  document.getElementById('customer_id').value = el.dataset.id;
+  customerSearch.value = name;
+  window._segmentId = segmentId;
+  customerDropdown.classList.add('hidden');
+  // Re-fetch pricing with segment
+  lineItems.forEach(li => { if (li.product_id) fetchPricing(li._id); });
+}
+
+document.addEventListener('click', e => {
+  if (!customerSearch.contains(e.target)) customerDropdown.classList.add('hidden');
+});
+
+// ── Product Search ─────────────────────────────────────────────────────────────
+const productSearch = document.getElementById('product-search');
+const productDropdown = document.getElementById('product-dropdown');
+let productTimer;
+
+productSearch.addEventListener('input', () => {
+  clearTimeout(productTimer);
+  productTimer = setTimeout(async () => {
+    const q = productSearch.value.trim();
+    if (!q) { productDropdown.classList.add('hidden'); return; }
+    const res = await fetch(`/api/v1/products?q=${encodeURIComponent(q)}`);
+    const data = await res.json();
+    productDropdown.innerHTML = data.length
+      ? data.map(p => `
+          <div class="px-3 py-2.5 hover:bg-slate-100 cursor-pointer flex justify-between items-center"
+               onclick="addProductItem(${JSON.stringify(p).replace(/"/g, '&quot;')})">
+            <div>
+              <p class="text-sm font-medium">${p.name}</p>
+              <p class="text-xs text-slate-400">${p.sku}${p.category ? ' · '+p.category : ''}</p>
+            </div>
+            <div class="text-right ml-4 flex-shrink-0">
+              <p class="text-sm font-semibold">$${p.base_price.toFixed(2)}</p>
+              ${p.is_recurring ? `<p class="text-xs text-blue-600">${p.recurring_period}</p>` : ''}
+            </div>
+          </div>`).join('')
+      : '<div class="px-3 py-2 text-slate-400 text-sm">No products found</div>';
+    productDropdown.classList.remove('hidden');
+  }, 250);
+});
+
+async function addProductItem(product) {
+  productSearch.value = '';
+  productDropdown.classList.add('hidden');
+  const item = {
+    _id: itemCounter++,
+    product_id: product.id,
+    product_name: product.name,
+    section: activeSection,
+    description: product.name,
+    quantity: 1,
+    unit_price: product.base_price,
+    manual_discount: 0,
+    manual_discount_type: 'percentage',
+    line_total: product.base_price,
+    is_recurring: product.is_recurring,
+    recurring_period: product.recurring_period || 'monthly',
+    notes: '',
+    options: [],
+    _has_options: product.has_options,
+  };
+  lineItems.push(item);
+  renderItems();
+  fetchPricing(item._id);
+}
+
+document.addEventListener('click', e => {
+  if (!productSearch.contains(e.target) && !productDropdown.contains(e.target))
+    productDropdown.classList.add('hidden');
+});
+
+// ── Pricing Fetch ─────────────────────────────────────────────────────────────
+async function fetchPricing(itemId) {
+  const item = lineItems.find(li => li._id === itemId);
+  if (!item || !item.product_id) return;
+  const segId = window._segmentId || document.getElementById('customer_id').value ? window._segmentId : null;
+  const res = await fetch('/api/pricing/calculate', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ product_id: item.product_id, quantity: item.quantity, segment_id: segId })
+  });
+  if (!res.ok) return;
+  const data = await res.json();
+  item.unit_price = data.unit_price;
+  recalcItem(item);
+  updateItemRow(item);
+}
+
+// ── Sections ──────────────────────────────────────────────────────────────────
+function renderSectionTabs() {
+  const container = document.getElementById('section-tabs');
+  container.innerHTML = sections.map(s => `
+    <button onclick="setActiveSection('${s}')"
+            class="px-3 py-1.5 rounded-full text-xs font-medium transition-colors
+                   ${s === activeSection ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+      ${s}
+      <span class="ml-1 opacity-60">${lineItems.filter(li => li.section === s).length}</span>
+    </button>`).join('');
+}
+
+function setActiveSection(name) {
+  activeSection = name;
+  renderItems();
+}
+
+function addSection() {
+  const name = prompt('Section name:', 'Section ' + (sections.length + 1));
+  if (name && !sections.includes(name)) {
+    sections.push(name);
+    activeSection = name;
+    renderItems();
+  }
+}
+
+// ── Render Line Items ─────────────────────────────────────────────────────────
+function renderItems() {
+  const container = document.getElementById('line-items-container');
+  const empty = document.getElementById('empty-state');
+  const sectionItems = lineItems.filter(li => li.section === activeSection);
+  renderSectionTabs();
+
+  if (lineItems.length === 0) {
+    container.innerHTML = '';
+    empty.classList.remove('hidden');
+    updateTotals();
+    return;
+  }
+  empty.classList.add('hidden');
+
+  container.innerHTML = sectionItems.map(item => buildItemRow(item)).join('');
+  updateTotals();
+}
+
+function buildItemRow(item) {
+  const discWarn = item.manual_discount_type === 'percentage' && item.manual_discount > MAX_DISCOUNT;
+  return `<div class="border border-slate-200 rounded-lg mb-2 p-3" id="item-row-${item._id}">
+    <div class="flex items-start gap-3">
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-2 mb-2">
+          <input type="text" value="${escHtml(item.description)}" placeholder="Description"
+                 class="form-input text-sm font-medium flex-1 min-w-0"
+                 onchange="updateField(${item._id}, 'description', this.value)"/>
+          <label class="flex items-center gap-1 text-xs text-slate-500 flex-shrink-0">
+            <input type="checkbox" ${item.is_recurring ? 'checked' : ''} class="w-3 h-3"
+                   onchange="updateField(${item._id}, 'is_recurring', this.checked)"/> Recurring
+          </label>
+          ${item.is_recurring ? `<select class="text-xs border border-slate-200 rounded px-2 py-1" onchange="updateField(${item._id}, 'recurring_period', this.value)">
+            ${['monthly','annual','quarterly'].map(p => `<option ${item.recurring_period===p?'selected':''}>${p}</option>`).join('')}
+          </select>` : ''}
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+          <div>
+            <label class="text-xs text-slate-400">Qty</label>
+            <input type="number" min="0.01" step="0.01" value="${item.quantity}" class="form-input text-sm"
+                   onchange="updateField(${item._id}, 'quantity', parseFloat(this.value)||1)"/>
+          </div>
+          <div>
+            <label class="text-xs text-slate-400">Unit Price ($)</label>
+            <input type="number" min="0" step="0.01" value="${item.unit_price.toFixed(2)}" class="form-input text-sm"
+                   onchange="updateField(${item._id}, 'unit_price', parseFloat(this.value)||0)"/>
+          </div>
+          <div>
+            <label class="text-xs ${discWarn ? 'text-red-500 font-semibold' : 'text-slate-400'}">Discount</label>
+            <div class="flex gap-1">
+              <input type="number" min="0" step="0.1" value="${item.manual_discount}" class="form-input text-sm flex-1 ${discWarn ? 'border-red-400 bg-red-50' : ''}"
+                     onchange="updateField(${item._id}, 'manual_discount', parseFloat(this.value)||0)"/>
+              <select class="form-select text-xs px-1 w-12" onchange="updateField(${item._id}, 'manual_discount_type', this.value)">
+                <option value="percentage" ${item.manual_discount_type==='percentage'?'selected':''}>%</option>
+                <option value="fixed" ${item.manual_discount_type==='fixed'?'selected':''}>$</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="text-xs text-slate-400">Line Total</label>
+            <div class="form-input text-sm font-semibold bg-slate-50 flex items-center" id="line-total-${item._id}">
+              $${item.line_total.toFixed(2)}
+            </div>
+          </div>
+        </div>
+        ${item._has_options || (item.options && item.options.length > 0) ? `
+        <button onclick="openOptionsModal(${item._id})" class="text-xs text-purple-600 mt-2 hover:underline">⚙ Configure options (${(item.options||[]).length} selected)</button>
+        ` : ''}
+      </div>
+      <div class="flex flex-col gap-1 flex-shrink-0">
+        <button onclick="moveItemSection(${item._id})" title="Move section" class="text-slate-300 hover:text-slate-600 text-xs">⇄</button>
+        <button onclick="removeItem(${item._id})" title="Remove" class="text-red-400 hover:text-red-600 text-sm">✕</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function updateItemRow(item) {
+  const row = document.getElementById('item-row-' + item._id);
+  if (row) row.outerHTML = buildItemRow(item);
+  updateTotals();
+}
+
+function escHtml(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Field Updates ─────────────────────────────────────────────────────────────
+function updateField(itemId, field, value) {
+  const item = lineItems.find(li => li._id === itemId);
+  if (!item) return;
+  item[field] = value;
+  recalcItem(item);
+  if (field === 'quantity' && item.product_id) fetchPricing(itemId);
+  updateItemRow(item);
+}
+
+function recalcItem(item) {
+  let sub = item.unit_price * item.quantity;
+  if (item.manual_discount_type === 'percentage') {
+    sub = sub * (1 - item.manual_discount / 100);
+  } else {
+    sub = sub - item.manual_discount;
+  }
+  item.line_total = Math.max(0, sub);
+}
+
+function removeItem(itemId) {
+  lineItems = lineItems.filter(li => li._id !== itemId);
+  renderItems();
+}
+
+function addManualItem() {
+  const item = {
+    _id: itemCounter++, product_id: null, product_name: '', section: activeSection,
+    description: '', quantity: 1, unit_price: 0, manual_discount: 0,
+    manual_discount_type: 'percentage', line_total: 0, is_recurring: false,
+    recurring_period: 'monthly', notes: '', options: [],
+  };
+  lineItems.push(item);
+  renderItems();
+}
+
+function moveItemSection(itemId) {
+  const item = lineItems.find(li => li._id === itemId);
+  if (!item) return;
+  const sec = prompt('Move to section:', sections.join(', '));
+  if (sec && sections.includes(sec)) {
+    item.section = sec;
+    renderItems();
+  }
+}
+
+// ── Totals ────────────────────────────────────────────────────────────────────
+function updateTotals() {
+  const subtotal = lineItems.reduce((sum, li) => sum + li.line_total, 0);
+  const taxSelect = document.getElementById('tax_rate_id');
+  const taxOpt = taxSelect.options[taxSelect.selectedIndex];
+  const taxRate = parseFloat(taxOpt?.dataset?.rate || 0);
+  const tax = subtotal * taxRate / 100;
+  const total = subtotal + tax;
+
+  document.getElementById('summary-subtotal').textContent = '$' + subtotal.toFixed(2);
+  document.getElementById('summary-tax').textContent = '$' + tax.toFixed(2);
+  document.getElementById('summary-total').textContent = '$' + total.toFixed(2);
+  document.getElementById('tax-pct').textContent = taxRate;
+
+  const mrr = lineItems.filter(li => li.is_recurring && li.recurring_period === 'monthly').reduce((s,li)=>s+li.line_total,0);
+  const arr = lineItems.filter(li => li.is_recurring && li.recurring_period === 'monthly').reduce((s,li)=>s+li.line_total*12,0)
+            + lineItems.filter(li => li.is_recurring && li.recurring_period === 'annual').reduce((s,li)=>s+li.line_total,0);
+  document.getElementById('summary-mrr').textContent = '$' + mrr.toFixed(0);
+  document.getElementById('summary-arr').textContent = '$' + arr.toFixed(0);
+
+  // Check discount threshold
+  const maxDisc = lineItems.filter(li=>li.manual_discount_type==='percentage').reduce((m,li)=>Math.max(m,li.manual_discount),0);
+  const warn = document.getElementById('discount-warning');
+  if (maxDisc > MAX_DISCOUNT) {
+    document.getElementById('discount-warning-msg').textContent = `Max discount is ${MAX_DISCOUNT}%. This quote will be sent for approval.`;
+    warn.classList.remove('hidden');
+  } else {
+    warn.classList.add('hidden');
+  }
+}
+
+// ── Options Modal ─────────────────────────────────────────────────────────────
+async function openOptionsModal(itemId) {
+  optionsTargetId = itemId;
+  const item = lineItems.find(li => li._id === itemId);
+  if (!item?.product_id) return;
+  const res = await fetch(`/api/v1/products/${item.product_id}`);
+  const product = await res.json();
+  const container = document.getElementById('options-modal-content');
+  container.innerHTML = product.options.map(opt => `
+    <div class="mb-4">
+      <label class="form-label">${opt.name} ${opt.is_required ? '<span class="text-red-500">*</span>' : ''}</label>
+      ${opt.option_type === 'dropdown' ? `
+        <select class="form-select option-input" data-option-id="${opt.id}">
+          <option value="">Select…</option>
+          ${opt.values.map(v => `<option value="${v.id}" data-modifier="${v.price_modifier}" data-mtype="${v.modifier_type}">${v.label} ${v.price_modifier !== 0 ? (v.modifier_type==='percentage'?`(${v.price_modifier}%)`:`(+$${v.price_modifier})`) : ''}</option>`).join('')}
+        </select>` :
+      opt.option_type === 'checkbox' ? `
+        <div class="space-y-1">
+          ${opt.values.map(v => `<label class="flex items-center gap-2 text-sm"><input type="checkbox" class="option-input w-4 h-4" data-option-id="${opt.id}" data-value-id="${v.id}" data-modifier="${v.price_modifier}" data-mtype="${v.modifier_type}"/>${v.label} ${v.price_modifier !== 0 ? `(+$${v.price_modifier})` : ''}</label>`).join('')}
+        </div>` :
+      `<input type="number" class="form-input option-input" data-option-id="${opt.id}" placeholder="Quantity" min="0"/>`}
+    </div>`).join('');
+  document.getElementById('options-modal').classList.remove('hidden');
+}
+
+function saveOptions() {
+  const item = lineItems.find(li => li._id === optionsTargetId);
+  if (!item) return;
+  item.options = [];
+  document.querySelectorAll('.option-input').forEach(el => {
+    const optId = parseInt(el.dataset.optionId);
+    if (el.tagName === 'SELECT' && el.value) {
+      item.options.push({ option_id: optId, option_value_id: parseInt(el.value) });
+    } else if (el.type === 'checkbox' && el.checked) {
+      item.options.push({ option_id: optId, option_value_id: parseInt(el.dataset.valueId) });
+    } else if (el.type === 'number' && el.value) {
+      item.options.push({ option_id: optId, custom_value: el.value });
+    }
+  });
+  document.getElementById('options-modal').classList.add('hidden');
+  renderItems();
+}
+
+// ── Save ──────────────────────────────────────────────────────────────────────
+async function saveQuote(action) {
+  const btn = document.getElementById('save-btn');
+  btn.textContent = 'Saving…';
+  btn.disabled = true;
+
+  const customerId = document.getElementById('customer_id').value;
+  if (!customerId) { showToast('Please select a customer', 'error'); btn.textContent = 'Save Draft'; btn.disabled = false; return; }
+  if (lineItems.length === 0) { showToast('Add at least one line item', 'error'); btn.textContent = 'Save Draft'; btn.disabled = false; return; }
+
+  const taxOpt = document.getElementById('tax_rate_id');
+  const payload = {
+    customer_id: parseInt(customerId),
+    tax_rate_id: taxOpt.value || null,
+    currency: document.getElementById('currency').value,
+    validity_days: parseInt(document.getElementById('validity_days').value),
+    notes: document.getElementById('notes').value,
+    terms: document.getElementById('terms').value,
+    send: action === 'send',
+    line_items: lineItems.map(li => ({
+      product_id: li.product_id || null,
+      description: li.description,
+      section: li.section,
+      quantity: li.quantity,
+      unit_price: li.unit_price,
+      manual_discount: li.manual_discount,
+      manual_discount_type: li.manual_discount_type,
+      is_recurring: li.is_recurring,
+      recurring_period: li.recurring_period,
+      notes: li.notes || '',
+      options: li.options || [],
+    }))
+  };
+
+  try {
+    const res = await fetch(SAVE_URL, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data.ok) {
+      showToast(`Quote ${data.quote_number} saved!`, 'success');
+      setTimeout(() => { window.location = `/quote/${data.id}`; }, 800);
+    } else {
+      showToast('Error: ' + (data.error || 'Unknown error'), 'error');
+      btn.textContent = 'Save Draft'; btn.disabled = false;
+    }
+  } catch(e) {
+    showToast('Network error: ' + e.message, 'error');
+    btn.textContent = 'Save Draft'; btn.disabled = false;
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+renderItems();
+updateTotals();
+
+{% if request.args.get('customer_id') %}
+// Auto-load customer from URL
+fetch(`/api/v1/customers?q={{ request.args.get('customer_id') }}`).then(r=>r.json()).then(data => {
+  // nothing — user can still search
+});
+{% endif %}
+</script>
+{% endblock %}

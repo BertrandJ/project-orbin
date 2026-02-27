@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Edit' if user else 'New' }} User{% endblock %}
+{% block page_title %}{{ 'Edit User' if user else 'New User' }}{% endblock %}
+{% block header_actions %}<a href="{{ url_for('admin.users') }}" class="btn-secondary">← Back</a>{% endblock %}
+
+{% block content %}
+<div class="max-w-md">
+  <form method="POST" class="card p-6 space-y-4">
+    <div><label class="form-label">Full Name <span class="text-red-500">*</span></label>
+    <input type="text" name="name" required value="{{ user.name if user else '' }}" class="form-input"/></div>
+
+    <div><label class="form-label">Email <span class="text-red-500">*</span></label>
+    <input type="email" name="email" required value="{{ user.email if user else '' }}" class="form-input"/></div>
+
+    <div><label class="form-label">Role <span class="text-red-500">*</span></label>
+    <select name="role" class="form-select">
+      <option value="sales_rep" {% if user and user.role == 'sales_rep' %}selected{% endif %}>Sales Rep</option>
+      <option value="manager" {% if user and user.role == 'manager' %}selected{% endif %}>Manager</option>
+      <option value="admin" {% if user and user.role == 'admin' %}selected{% endif %}>Admin</option>
+    </select></div>
+
+    <div><label class="form-label">Password {% if user %}<span class="text-slate-400 font-normal">(leave blank to keep current)</span>{% else %}<span class="text-red-500">*</span>{% endif %}</label>
+    <input type="password" name="password" {% if not user %}required{% endif %} class="form-input" placeholder="••••••••"/></div>
+
+    {% if user %}
+    <div class="flex items-center gap-2">
+      <input type="checkbox" name="is_active" id="is_active" value="1" {% if user.is_active %}checked{% endif %} class="w-4 h-4 rounded border-slate-300 text-blue-600"/>
+      <label for="is_active" class="text-sm font-medium text-slate-700">Active</label>
+    </div>
+    {% endif %}
+
+    <div class="flex gap-3 pt-2">
+      <button type="submit" class="btn-primary">{{ 'Update User' if user else 'Create User' }}</button>
+      <a href="{{ url_for('admin.users') }}" class="btn-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

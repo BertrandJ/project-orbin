@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Edit' if rule else 'New' }} Pricing Rule{% endblock %}
+{% block page_title %}{{ 'Edit Pricing Rule' if rule else 'New Pricing Rule' }}{% endblock %}
+{% block header_actions %}<a href="{{ url_for('admin.pricing_rules') }}" class="btn-secondary">← Back</a>{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl">
+  <form method="POST" class="space-y-5">
+    <div class="card p-6 space-y-4">
+      <div><label class="form-label">Rule Name <span class="text-red-500">*</span></label>
+      <input type="text" name="name" required value="{{ rule.name if rule else '' }}" class="form-input" placeholder="Enterprise Volume Discount"/></div>
+
+      <div class="grid grid-cols-2 gap-4">
+        <div><label class="form-label">Apply to Product</label>
+        <select name="product_id" class="form-select">
+          <option value="">All Products</option>
+          {% for p in products %}<option value="{{ p.id }}" {% if rule and rule.product_id == p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+        </select></div>
+        <div><label class="form-label">Customer Segment</label>
+        <select name="segment_id" class="form-select">
+          <option value="">All Segments</option>
+          {% for s in segments %}<option value="{{ s.id }}" {% if rule and rule.segment_id == s.id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+        </select></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-4">
+        <div><label class="form-label">Min Quantity</label>
+        <input type="number" name="min_quantity" min="1" value="{{ rule.min_quantity if rule else 1 }}" class="form-input"/></div>
+        <div><label class="form-label">Max Quantity (blank = unlimited)</label>
+        <input type="number" name="max_quantity" min="1" value="{{ rule.max_quantity if rule else '' }}" class="form-input"/></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-4">
+        <div><label class="form-label">Start Date</label>
+        <input type="date" name="start_date" value="{{ rule.start_date.isoformat() if rule and rule.start_date else '' }}" class="form-input"/></div>
+        <div><label class="form-label">End Date</label>
+        <input type="date" name="end_date" value="{{ rule.end_date.isoformat() if rule and rule.end_date else '' }}" class="form-input"/></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-4">
+        <div><label class="form-label">Discount Type <span class="text-red-500">*</span></label>
+        <select name="discount_type" class="form-select">
+          <option value="percentage" {% if rule and rule.discount_type == 'percentage' %}selected{% endif %}>Percentage Off</option>
+          <option value="fixed" {% if rule and rule.discount_type == 'fixed' %}selected{% endif %}>Fixed Amount Off</option>
+          <option value="override" {% if rule and rule.discount_type == 'override' %}selected{% endif %}>Price Override</option>
+        </select></div>
+        <div><label class="form-label">Value</label>
+        <input type="number" name="discount_value" step="0.01" min="0" required value="{{ rule.discount_value if rule else '0' }}" class="form-input" placeholder="e.g. 10 for 10% off"/></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-4">
+        <div><label class="form-label">Priority (higher = applied first)</label>
+        <input type="number" name="priority" value="{{ rule.priority if rule else 0 }}" class="form-input"/></div>
+        <div class="flex items-end pb-1">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" name="is_active" value="1" {% if not rule or rule.is_active %}checked{% endif %} class="w-4 h-4 rounded border-slate-300 text-blue-600"/>
+            <span class="text-sm font-medium text-slate-700">Active</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex gap-3">
+      <button type="submit" class="btn-primary">{{ 'Update Rule' if rule else 'Create Rule' }}</button>
+      <a href="{{ url_for('admin.pricing_rules') }}" class="btn-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

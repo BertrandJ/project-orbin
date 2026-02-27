@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}Discount Thresholds{% endblock %}
+{% block page_title %}Discount Approval Thresholds{% endblock %}
+
+{% block content %}
+<div class="max-w-md">
+  <div class="card p-6">
+    <p class="text-sm text-slate-500 mb-5">Set the maximum discount each role can apply without requiring manager approval.</p>
+    <form method="POST" class="space-y-4">
+      <div>
+        <label class="form-label">Sales Rep max discount (%)</label>
+        <input type="number" name="sales_rep" min="0" max="100" step="0.5"
+               value="{{ thresholds.get('sales_rep', 10) }}" class="form-input"/>
+        <p class="text-xs text-slate-400 mt-1">Quotes exceeding this will require Manager/Admin approval</p>
+      </div>
+      <div>
+        <label class="form-label">Manager max discount (%)</label>
+        <input type="number" name="manager" min="0" max="100" step="0.5"
+               value="{{ thresholds.get('manager', 25) }}" class="form-input"/>
+      </div>
+      <div>
+        <label class="form-label">Admin max discount (%)</label>
+        <input type="number" value="100" disabled class="form-input bg-slate-50 text-slate-400 cursor-not-allowed"/>
+        <p class="text-xs text-slate-400 mt-1">Admin always has unlimited discount authority</p>
+      </div>
+      <button class="btn-primary">Save Thresholds</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

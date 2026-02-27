@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+{% block title %}Manager Dashboard{% endblock %}
+{% block page_title %}Manager Dashboard{% endblock %}
+{% block page_subtitle %}<p class="text-sm text-slate-500">Pipeline & team performance</p>{% endblock %}
+
+{% block content %}
+<!-- Stats -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <div class="card p-5">
+    <p class="text-xs text-slate-500">Total Revenue (Won)</p>
+    <p class="text-2xl font-bold text-green-600 mt-1">${{ '{:,.0f}'.format(total_revenue) }}</p>
+  </div>
+  <div class="card p-5">
+    <p class="text-xs text-slate-500">Pipeline Value</p>
+    <p class="text-2xl font-bold text-blue-600 mt-1">${{ '{:,.0f}'.format(pipeline_value) }}</p>
+  </div>
+  <div class="card p-5">
+    <p class="text-xs text-slate-500">Pending Approvals</p>
+    <p class="text-2xl font-bold {% if pending_approvals > 0 %}text-purple-600{% else %}text-slate-900{% endif %} mt-1">{{ pending_approvals }}</p>
+  </div>
+  <div class="card p-5 flex flex-col justify-center">
+    {% if pending_approvals > 0 %}
+    <a href="{{ url_for('manager.approvals') }}" class="btn-primary justify-center text-center">Review Approvals</a>
+    {% else %}
+    <p class="text-xs text-slate-400 text-center">No pending approvals</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+  <!-- Pipeline funnel -->
+  <div class="card p-5">
+    <h3 class="font-semibold text-slate-900 mb-4">Pipeline Funnel</h3>
+    {% for stage in stages %}
+    {% set count = stage_counts.get(stage, 0) %}
+    {% set value = stage_values.get(stage, 0) %}
+    <div class="mb-2">
+      <div class="flex justify-between text-xs mb-1">
+        <span class="text-slate-600 font-medium">{{ stage.replace('_',' ').title() }}</span>
+        <span class="text-slate-400">{{ count }} · ${{ '{:,.0f}'.format(value) }}</span>
+      </div>
+      <div class="h-2 bg-slate-100 rounded-full">
+        {% set total_count = stage_counts.values()|sum %}
+        <div class="h-2 bg-blue-500 rounded-full" style="width:{{ (count/total_count*100)|int if total_count else 0 }}%"></div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Rep leaderboard -->
+  <div class="card p-5 lg:col-span-2">
+    <h3 class="font-semibold text-slate-900 mb-4">Rep Leaderboard</h3>
+    <table class="w-full">
+      <thead>
+        <tr>
+          <th class="text-left text-xs text-slate-400 pb-2 font-semibold uppercase">Rep</th>
+          <th class="text-right text-xs text-slate-400 pb-2 font-semibold uppercase">Quotes</th>
+          <th class="text-right text-xs text-slate-400 pb-2 font-semibold uppercase">Won</th>
+          <th class="text-right text-xs text-slate-400 pb-2 font-semibold uppercase">Win Rate</th>
+          <th class="text-right text-xs text-slate-400 pb-2 font-semibold uppercase">Revenue</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-50">
+        {% for row in leaderboard %}
+        <tr>
+          <td class="py-2">
+            <div class="flex items-center gap-2">
+              <div class="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-xs">{{ row.rep.name[0].upper() }}</div>
+              <span class="font-medium text-slate-900 text-sm">{{ row.rep.name }}</span>
+            </div>
+          </td>
+          <td class="py-2 text-right text-sm text-slate-600">{{ row.sent }}</td>
+          <td class="py-2 text-right text-sm text-green-600 font-medium">{{ row.won }}</td>
+          <td class="py-2 text-right text-sm text-slate-500">{{ row.win_rate }}%</td>
+          <td class="py-2 text-right text-sm font-semibold">${{ '{:,.0f}'.format(row.revenue) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="py-4 text-center text-slate-400 text-sm">No data yet</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Approval queue + Recent quotes -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  {% if approval_queue %}
+  <div class="card">
+    <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+      <h3 class="font-semibold text-slate-900">Approval Queue</h3>
+      <a href="{{ url_for('manager.approvals') }}" class="text-sm text-blue-600 hover:underline">View all →</a>
+    </div>
+    <div class="divide-y divide-slate-50">
+      {% for req in approval_queue[:5] %}
+      <div class="px-5 py-3 flex items-center justify-between">
+        <div>
+          <p class="font-medium text-slate-900 text-sm"><a href="{{ url_for('quotes.quote_detail', qid=req.quote_id) }}" class="text-blue-600">{{ req.quote.quote_number }}</a></p>
+          <p class="text-xs text-slate-400">{{ req.discount_percentage }}% discount · by {{ req.requested_by.name }}</p>
+        </div>
+        <div class="flex gap-2">
+          <form method="POST" action="{{ url_for('manager.approval_approve', aid=req.id) }}">
+            <button class="text-xs bg-green-600 text-white px-2 py-1 rounded hover:bg-green-700">Approve</button>
+          </form>
+          <form method="POST" action="{{ url_for('manager.approval_reject', aid=req.id) }}">
+            <button class="text-xs bg-red-500 text-white px-2 py-1 rounded hover:bg-red-600">Reject</button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <div class="px-5 py-4 border-b border-slate-100">
+      <h3 class="font-semibold text-slate-900">Recent Activity</h3>
+    </div>
+    <div class="divide-y divide-slate-50">
+      {% for q in recent_quotes %}
+      <a href="{{ url_for('quotes.quote_detail', qid=q.id) }}" class="flex items-center px-5 py-3 hover:bg-slate-50 transition-colors">
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-medium text-slate-900">{{ q.quote_number }}</p>
+          <p class="text-xs text-slate-400 truncate">{{ q.customer.display_name if q.customer else '—' }} · {{ q.rep.name if q.rep else '—' }}</p>
+        </div>
+        <div class="ml-4 text-right">
+          <span class="badge bg-{{ q.status_color }}-100 text-{{ q.status_color }}-700 text-xs">{{ q.status_label }}</span>
+          <p class="text-xs text-slate-400 mt-0.5">${{ '{:,.0f}'.format(q.total) }}</p>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

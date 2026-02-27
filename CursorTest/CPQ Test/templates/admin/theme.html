@@ -1,0 +1,221 @@
+{% extends 'base.html' %}
+{% block title %}Theme &amp; Branding{% endblock %}
+{% block page_title %}Theme &amp; Branding{% endblock %}
+{% block page_subtitle %}<p class="text-sm text-slate-500">Customize the look &amp; feel of your CPQ platform</p>{% endblock %}
+
+{% block content %}
+<form method="POST" class="max-w-2xl space-y-6">
+
+  <!-- ── Logo ──────────────────────────────────────────────────── -->
+  <div class="card p-6">
+    <h2 class="text-base font-semibold text-slate-900 mb-1">Logo</h2>
+    <p class="text-sm text-slate-500 mb-4">Shown in the top-left of the sidebar. Use a square image for best results.</p>
+    <div class="space-y-4">
+      <div>
+        <label class="form-label" for="logo_url">Logo URL</label>
+        <input type="url" id="logo_url" name="logo_url"
+               value="{{ settings.logo_url }}"
+               class="form-input"
+               placeholder="https://example.com/logo.png">
+        <p class="text-xs text-slate-400 mt-1">PNG or SVG recommended. Leave blank to use the default icon.</p>
+      </div>
+      <div id="logo-preview-wrap" class="{% if not settings.logo_url %}hidden{% endif %}">
+        <p class="form-label">Preview</p>
+        <div class="flex items-center gap-4">
+          <img id="logo-preview" src="{{ settings.logo_url }}" alt="Logo preview"
+               class="h-14 w-14 object-contain rounded-xl border border-slate-200 bg-slate-50 p-1">
+          <span class="text-sm text-slate-500">Displayed at 32 × 32 px in the sidebar</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Colors ────────────────────────────────────────────────── -->
+  <div class="card p-6">
+    <h2 class="text-base font-semibold text-slate-900 mb-1">Colors</h2>
+    <p class="text-sm text-slate-500 mb-5">Changes take effect immediately after saving.</p>
+
+    <div class="grid grid-cols-1 gap-6 sm:grid-cols-3">
+
+      <!-- Sidebar background -->
+      <div>
+        <label class="form-label">Sidebar Background</label>
+        <div class="flex items-center gap-2 mt-1">
+          <input type="color" name="theme_sidebar_bg" id="pick-sidebar"
+                 value="{{ settings.theme_sidebar_bg }}"
+                 class="h-10 w-10 rounded-lg border border-slate-200 cursor-pointer p-0.5">
+          <input type="text" id="txt-sidebar"
+                 value="{{ settings.theme_sidebar_bg }}"
+                 maxlength="7"
+                 class="form-input font-mono"
+                 placeholder="#0f172a">
+        </div>
+        <p class="text-xs text-slate-400 mt-1">Background color of the navigation panel.</p>
+      </div>
+
+      <!-- Primary color -->
+      <div>
+        <label class="form-label">Primary Color</label>
+        <div class="flex items-center gap-2 mt-1">
+          <input type="color" name="theme_primary" id="pick-primary"
+                 value="{{ settings.theme_primary }}"
+                 class="h-10 w-10 rounded-lg border border-slate-200 cursor-pointer p-0.5">
+          <input type="text" id="txt-primary"
+                 value="{{ settings.theme_primary }}"
+                 maxlength="7"
+                 class="form-input font-mono"
+                 placeholder="#3b82f6">
+        </div>
+        <p class="text-xs text-slate-400 mt-1">Buttons, links, and active highlights.</p>
+      </div>
+
+      <!-- Accent color -->
+      <div>
+        <label class="form-label">Accent Color</label>
+        <div class="flex items-center gap-2 mt-1">
+          <input type="color" name="theme_accent" id="pick-accent"
+                 value="{{ settings.theme_accent }}"
+                 class="h-10 w-10 rounded-lg border border-slate-200 cursor-pointer p-0.5">
+          <input type="text" id="txt-accent"
+                 value="{{ settings.theme_accent }}"
+                 maxlength="7"
+                 class="form-input font-mono"
+                 placeholder="#6366f1">
+        </div>
+        <p class="text-xs text-slate-400 mt-1">Secondary highlights and badges.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Live preview ───────────────────────────────────────────── -->
+  <div class="card p-6">
+    <h2 class="text-base font-semibold text-slate-900 mb-4">Live Preview</h2>
+    <div class="flex flex-wrap items-center gap-4">
+
+      <!-- Sidebar chip -->
+      <div id="prev-sidebar"
+           class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-white"
+           style="background-color:{{ settings.theme_sidebar_bg }}; min-width:160px">
+        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3
+               m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+        </svg>
+        Sidebar link
+      </div>
+
+      <!-- Primary button -->
+      <button type="button" id="prev-primary"
+              class="font-medium px-4 py-2 rounded-lg text-sm text-white border-0 cursor-default"
+              style="background-color:{{ settings.theme_primary }}">
+        Primary Button
+      </button>
+
+      <!-- Secondary button -->
+      <button type="button"
+              class="btn-secondary cursor-default">
+        Secondary
+      </button>
+
+      <!-- Badge -->
+      <span id="prev-badge"
+            class="badge"
+            style="background-color:{{ settings.theme_accent }}22; color:{{ settings.theme_accent }}">
+        Badge
+      </span>
+
+      <!-- Accent dot -->
+      <span class="inline-flex items-center gap-1.5 text-sm text-slate-600">
+        <span id="prev-accent-dot" class="w-3 h-3 rounded-full inline-block"
+              style="background-color:{{ settings.theme_accent }}"></span>
+        Accent
+      </span>
+
+    </div>
+  </div>
+
+  <!-- ── Actions ───────────────────────────────────────────────── -->
+  <div class="flex items-center gap-3">
+    <button type="submit" class="btn-primary">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+      </svg>
+      Save Theme
+    </button>
+    <a href="{{ url_for('admin.dashboard') }}" class="btn-secondary">Cancel</a>
+    <button type="button" onclick="resetDefaults()" class="btn-secondary ml-auto">
+      Reset to defaults
+    </button>
+  </div>
+
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const DEFAULTS = {
+  sidebar: '#0f172a',
+  primary: '#3b82f6',
+  accent:  '#6366f1',
+};
+
+/* ── Logo preview ──────────────────────────────────────────── */
+document.getElementById('logo_url').addEventListener('input', function () {
+  const wrap = document.getElementById('logo-preview-wrap');
+  const img  = document.getElementById('logo-preview');
+  if (this.value) {
+    img.src = this.value;
+    wrap.classList.remove('hidden');
+  } else {
+    wrap.classList.add('hidden');
+  }
+});
+
+/* ── Color sync helper ──────────────────────────────────────── */
+function bindColor(pickId, txtId, cssVar, previewFn) {
+  const picker = document.getElementById(pickId);
+  const text   = document.getElementById(txtId);
+
+  function apply(val) {
+    document.documentElement.style.setProperty(cssVar, val);
+    if (previewFn) previewFn(val);
+  }
+
+  picker.addEventListener('input', function () {
+    text.value = this.value;
+    apply(this.value);
+  });
+
+  text.addEventListener('input', function () {
+    const v = this.value.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+      picker.value = v;
+      apply(v);
+    }
+  });
+}
+
+bindColor('pick-sidebar', 'txt-sidebar', '--sidebar-bg', function (v) {
+  document.getElementById('prev-sidebar').style.backgroundColor = v;
+});
+
+bindColor('pick-primary', 'txt-primary', '--primary', function (v) {
+  document.getElementById('prev-primary').style.backgroundColor = v;
+});
+
+bindColor('pick-accent', 'txt-accent', '--accent', function (v) {
+  document.getElementById('prev-badge').style.color            = v;
+  document.getElementById('prev-badge').style.backgroundColor  = v + '22';
+  document.getElementById('prev-accent-dot').style.backgroundColor = v;
+});
+
+/* ── Reset to defaults ──────────────────────────────────────── */
+function resetDefaults() {
+  ['sidebar', 'primary', 'accent'].forEach(function (k) {
+    document.getElementById('pick-' + k).value = DEFAULTS[k];
+    document.getElementById('txt-' + k).value  = DEFAULTS[k];
+    document.getElementById('pick-' + k).dispatchEvent(new Event('input'));
+  });
+}
+</script>
+{% endblock %}

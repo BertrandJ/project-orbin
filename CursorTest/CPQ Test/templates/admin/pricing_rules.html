@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block title %}Pricing Rules{% endblock %}
+{% block page_title %}Pricing Rules{% endblock %}
+{% block page_subtitle %}<p class="text-sm text-slate-500">{{ rules|length }} rule(s) defined</p>{% endblock %}
+{% block header_actions %}
+  <a href="{{ url_for('admin.pricing_rule_new') }}" class="btn-primary">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+    Add Rule
+  </a>
+{% endblock %}
+
+{% block content %}
+{% if rules %}
+<div class="card overflow-hidden">
+  <table class="w-full">
+    <thead class="bg-slate-50 border-b border-slate-200">
+      <tr>
+        <th class="table-header">Rule Name</th>
+        <th class="table-header">Product</th>
+        <th class="table-header">Segment</th>
+        <th class="table-header">Qty Range</th>
+        <th class="table-header">Date Range</th>
+        <th class="table-header">Discount</th>
+        <th class="table-header text-center">Priority</th>
+        <th class="table-header text-center">Active</th>
+        <th class="table-header">Actions</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for rule in rules %}
+      <tr class="hover:bg-slate-50">
+        <td class="table-cell font-medium">{{ rule.name }}</td>
+        <td class="table-cell text-slate-500">{{ rule.product.name if rule.product else '<span class="text-slate-300">All</span>'|safe }}</td>
+        <td class="table-cell text-slate-500">{{ rule.segment.name if rule.segment else '<span class="text-slate-300">All</span>'|safe }}</td>
+        <td class="table-cell">{{ rule.min_quantity }}{% if rule.max_quantity %} – {{ rule.max_quantity }}{% else %}+{% endif %}</td>
+        <td class="table-cell text-xs text-slate-500">
+          {% if rule.start_date or rule.end_date %}
+            {{ rule.start_date.strftime('%m/%d/%y') if rule.start_date else '∞' }} – {{ rule.end_date.strftime('%m/%d/%y') if rule.end_date else '∞' }}
+          {% else %}<span class="text-slate-300">Always</span>{% endif %}
+        </td>
+        <td class="table-cell">
+          {% if rule.discount_type == 'percentage' %}<span class="badge bg-green-100 text-green-700">{{ rule.discount_value }}% off</span>
+          {% elif rule.discount_type == 'fixed' %}<span class="badge bg-blue-100 text-blue-700">${{ rule.discount_value }} off</span>
+          {% else %}<span class="badge bg-orange-100 text-orange-700">Price ${{ rule.discount_value }}</span>{% endif %}
+        </td>
+        <td class="table-cell text-center">{{ rule.priority }}</td>
+        <td class="table-cell text-center">
+          {% if rule.is_active %}<span class="badge bg-green-100 text-green-700">Yes</span>{% else %}<span class="badge bg-slate-100 text-slate-500">No</span>{% endif %}
+        </td>
+        <td class="table-cell">
+          <div class="flex gap-2">
+            <a href="{{ url_for('admin.pricing_rule_edit', rid=rule.id) }}" class="text-blue-600 text-xs font-medium">Edit</a>
+            <button onclick="showConfirm('Delete Rule','Delete rule &quot;{{ rule.name }}&quot;?','{{ url_for('admin.pricing_rule_delete', rid=rule.id) }}')" class="text-red-500 text-xs font-medium">Delete</button>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card p-12 text-center">
+  <svg class="w-12 h-12 text-slate-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+  <p class="text-slate-500 font-medium">No pricing rules yet</p>
+  <p class="text-slate-400 text-sm mt-1 mb-4">Create volume discounts, segment pricing, and more</p>
+  <a href="{{ url_for('admin.pricing_rule_new') }}" class="btn-primary mx-auto">Add First Rule</a>
+</div>
+{% endif %}
+{% endblock %}

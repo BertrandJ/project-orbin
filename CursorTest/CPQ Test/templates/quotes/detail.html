@@ -1,0 +1,180 @@
+{% extends 'base.html' %}
+{% block title %}{{ quote.quote_number }}{% endblock %}
+{% block page_title %}{{ quote.quote_number }}{% endblock %}
+{% block page_subtitle %}<p class="text-sm text-slate-500">{{ quote.customer.display_name if quote.customer else 'No customer' }} · {{ quote.status_label }}</p>{% endblock %}
+{% block header_actions %}
+  {% if quote.status not in ('won','lost') %}
+  <a href="{{ url_for('quotes.quote_edit', qid=quote.id) }}" class="btn-secondary">Edit</a>
+  {% endif %}
+  <a href="{{ url_for('quotes.quote_pdf', qid=quote.id) }}" target="_blank" class="btn-secondary">📄 PDF</a>
+  <form method="POST" action="{{ url_for('quotes.quote_clone', qid=quote.id) }}" style="display:inline">
+    <button type="submit" class="btn-secondary">Clone</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+
+  <!-- Main quote view -->
+  <div class="xl:col-span-2 space-y-4">
+
+    <!-- Status bar -->
+    <div class="card p-4 flex items-center gap-4 flex-wrap">
+      <span class="badge bg-{{ quote.status_color }}-100 text-{{ quote.status_color }}-700 text-sm px-3 py-1">{{ quote.status_label }}</span>
+
+      {% if quote.status not in ('won','lost','expired') %}
+      <div class="flex items-center gap-2 ml-2">
+        <span class="text-xs text-slate-400">Change status:</span>
+        <form method="POST" action="{{ url_for('quotes.quote_status', qid=quote.id) }}" class="flex gap-2">
+          <select name="status" class="form-select text-xs w-40">
+            {% for s in ['draft','sent','viewed','negotiating','won','lost','expired'] %}
+            {% if s != quote.status %}
+            <option value="{{ s }}">{{ s.replace('_',' ').title() }}</option>
+            {% endif %}
+            {% endfor %}
+          </select>
+          <input type="text" name="reason" placeholder="Reason (optional)" class="form-input text-xs w-40"/>
+          <button class="btn-secondary text-xs">Update</button>
+        </form>
+      </div>
+      {% endif %}
+
+      <div class="ml-auto flex items-center gap-3">
+        {% if quote.valid_until %}
+        <span class="text-xs text-slate-500">Valid until: <strong>{{ quote.valid_until.strftime('%b %d, %Y') }}</strong></span>
+        {% endif %}
+        <!-- Public link -->
+        <button onclick="copyLink()" class="text-xs text-blue-600 hover:underline flex items-center gap-1">
+          🔗 Copy public link
+        </button>
+        <input type="hidden" id="public-link" value="{{ url_for('quotes.quote_public', token=quote.public_token, _external=True) }}"/>
+      </div>
+    </div>
+
+    {% if approval %}
+    <div class="card p-4 border-l-4 border-purple-500 bg-purple-50">
+      <p class="font-semibold text-purple-900">⏳ Pending Approval</p>
+      <p class="text-sm text-purple-700 mt-1">Discount of {{ approval.discount_percentage }}% requires manager approval. Requested {{ approval.created_at.strftime('%b %d') }}.</p>
+    </div>
+    {% endif %}
+
+    <!-- Line items -->
+    <div class="card overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100">
+        <h3 class="font-semibold text-slate-900">Line Items</h3>
+      </div>
+
+      {% set sections = quote.line_items | groupby('section') %}
+      {% for section, items in sections %}
+      {% if sections|list|length > 1 %}
+      <div class="px-5 py-2 bg-slate-50 border-b border-slate-100">
+        <p class="text-xs font-semibold text-slate-500 uppercase">{{ section }}</p>
+      </div>
+      {% endif %}
+      <table class="w-full">
+        <thead class="bg-slate-50 border-b border-slate-100">
+          <tr>
+            <th class="table-header">Description</th>
+            <th class="table-header text-center">Qty</th>
+            <th class="table-header text-right">Unit Price</th>
+            <th class="table-header text-right">Discount</th>
+            <th class="table-header text-right">Total</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-50">
+          {% for item in items %}
+          <tr>
+            <td class="table-cell">
+              <p class="font-medium">{{ item.description or (item.product.name if item.product else '—') }}</p>
+              {% if item.is_recurring %}<span class="badge bg-blue-100 text-blue-600 text-xs">{{ item.recurring_period }}</span>{% endif %}
+              {% if item.notes %}<p class="text-xs text-slate-400 mt-0.5">{{ item.notes }}</p>{% endif %}
+            </td>
+            <td class="table-cell text-center">{{ item.quantity|int if item.quantity == item.quantity|int else item.quantity }}</td>
+            <td class="table-cell text-right">${{ '{:,.2f}'.format(item.unit_price) }}</td>
+            <td class="table-cell text-right">
+              {% if item.manual_discount %}
+              <span class="text-red-600">
+                {% if item.manual_discount_type == 'percentage' %}-{{ item.manual_discount }}%{% else %}-${{ '{:,.2f}'.format(item.manual_discount) }}{% endif %}
+              </span>
+              {% else %}—{% endif %}
+            </td>
+            <td class="table-cell text-right font-semibold">${{ '{:,.2f}'.format(item.line_total) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endfor %}
+
+      <!-- Totals footer -->
+      <div class="px-5 py-4 border-t border-slate-100 bg-slate-50">
+        <div class="max-w-xs ml-auto space-y-1">
+          <div class="flex justify-between text-sm"><span class="text-slate-500">Subtotal</span><span class="font-medium">${{ '{:,.2f}'.format(quote.subtotal) }}</span></div>
+          {% if quote.discount_amount %}<div class="flex justify-between text-sm"><span class="text-slate-500">Discount</span><span class="text-red-600">-${{ '{:,.2f}'.format(quote.discount_amount) }}</span></div>{% endif %}
+          {% if quote.tax_rate %}<div class="flex justify-between text-sm"><span class="text-slate-500">Tax ({{ quote.tax_rate.rate }}%)</span><span>${{ '{:,.2f}'.format(quote.tax_amount) }}</span></div>{% endif %}
+          <div class="flex justify-between font-bold text-lg border-t border-slate-200 pt-2 mt-2"><span>Total</span><span class="text-green-600">${{ '{:,.2f}'.format(quote.total) }}</span></div>
+          {% if quote.mrr %}<div class="flex justify-between text-xs text-blue-600"><span>MRR</span><span>${{ '{:,.0f}'.format(quote.mrr) }}/mo</span></div>{% endif %}
+          {% if quote.arr %}<div class="flex justify-between text-xs text-indigo-600"><span>ARR</span><span>${{ '{:,.0f}'.format(quote.arr) }}/yr</span></div>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    {% if quote.notes %}
+    <div class="card p-5"><h3 class="font-semibold text-slate-900 mb-2">Notes</h3><p class="text-sm text-slate-600 whitespace-pre-line">{{ quote.notes }}</p></div>
+    {% endif %}
+    {% if quote.terms %}
+    <div class="card p-5"><h3 class="font-semibold text-slate-900 mb-2">Terms & Conditions</h3><p class="text-sm text-slate-600 whitespace-pre-line">{{ quote.terms }}</p></div>
+    {% endif %}
+    {% if quote.customer_signature %}
+    <div class="card p-5 border-l-4 border-green-400">
+      <h3 class="font-semibold text-green-800 mb-1">✅ Accepted</h3>
+      <p class="text-sm text-slate-600">Signed by <strong>{{ quote.customer_signature }}</strong> on {{ quote.signed_at.strftime('%B %d, %Y at %H:%M') if quote.signed_at else '' }}</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Right sidebar -->
+  <div class="space-y-4">
+    <!-- Quote meta -->
+    <div class="card p-5">
+      <h3 class="font-semibold text-slate-900 mb-3">Quote Info</h3>
+      <dl class="space-y-2 text-sm">
+        <div class="flex justify-between"><dt class="text-slate-400">Quote #</dt><dd class="font-mono font-semibold">{{ quote.quote_number }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-400">Created</dt><dd>{{ quote.created_at.strftime('%b %d, %Y') }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-400">Currency</dt><dd>{{ quote.currency }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-400">Rep</dt><dd>{{ quote.rep.name if quote.rep else '—' }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-400">Versions</dt><dd><a href="{{ url_for('quotes.quote_versions', qid=quote.id) }}" class="text-blue-600 hover:underline">{{ quote.versions|length }}</a></dd></div>
+      </dl>
+    </div>
+
+    <!-- Activity log -->
+    <div class="card overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-100">
+        <h3 class="font-semibold text-slate-900 text-sm">Activity Log</h3>
+      </div>
+      <div class="divide-y divide-slate-50 max-h-64 overflow-y-auto">
+        {% for act in quote.activities %}
+        <div class="px-4 py-2.5">
+          <div class="flex items-baseline justify-between">
+            <p class="text-xs font-semibold text-slate-700">{{ act.action }}</p>
+            <p class="text-xs text-slate-400">{{ act.created_at.strftime('%m/%d %H:%M') }}</p>
+          </div>
+          {% if act.details %}<p class="text-xs text-slate-500">{{ act.details }}</p>{% endif %}
+          {% if act.user %}<p class="text-xs text-slate-400">by {{ act.user.name }}</p>{% endif %}
+        </div>
+        {% else %}
+        <p class="px-4 py-4 text-xs text-slate-400">No activity yet</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function copyLink() {
+  const link = document.getElementById('public-link').value;
+  navigator.clipboard.writeText(link).then(() => showToast('Public link copied!', 'success'));
+}
+</script>
+{% endblock %}
