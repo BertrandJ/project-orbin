@@ -5,6 +5,35 @@ from models import db, User
 auth_bp = Blueprint('auth', __name__)
 
 
+@auth_bp.route('/register', methods=['GET', 'POST'])
+def register():
+    if current_user.is_authenticated:
+        return redirect(url_for('auth.dashboard'))
+    if request.method == 'POST':
+        name     = request.form.get('name', '').strip()
+        email    = request.form.get('email', '').strip().lower()
+        password = request.form.get('password', '')
+        confirm  = request.form.get('confirm_password', '')
+
+        if not name or not email or not password:
+            flash('All fields are required.', 'error')
+        elif password != confirm:
+            flash('Passwords do not match.', 'error')
+        elif len(password) < 8:
+            flash('Password must be at least 8 characters.', 'error')
+        elif User.query.filter_by(email=email).first():
+            flash('An account with that email already exists.', 'error')
+        else:
+            user = User(email=email, name=name, role='sales_rep')
+            user.set_password(password)
+            db.session.add(user)
+            db.session.commit()
+            login_user(user)
+            flash(f'Welcome, {name}! Your account has been created.', 'success')
+            return redirect(url_for('auth.dashboard'))
+    return render_template('auth/register.html')
+
+
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
     if current_user.is_authenticated:
